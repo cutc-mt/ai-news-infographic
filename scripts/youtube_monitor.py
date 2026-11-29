@@ -280,6 +280,20 @@ def get_video_durations(video_ids: list, api_key: str) -> dict:
     return durations
 
 
+import re
+
+def _keyword_matches(title: str, kw: str) -> bool:
+    """タイトルへのキーワードマッチ判定。
+
+    ASCII英数字キーワード（AI/GPT/Claude等）は単語境界付きで判定し、
+    "EXPLAINS" 内の "AI" のような部分一致誤検知を防ぐ。
+    日本語キーワード（ジェミニ等）は従来どおり部分一致。
+    """
+    if kw.isascii() and kw.isalnum():
+        return re.search(rf'(?<![A-Za-z0-9]){re.escape(kw)}(?![A-Za-z0-9])', title) is not None
+    return kw in title
+
+
 def filter_by_keywords(videos: list, require_keywords) -> list:
     """タイトルに指定キーワードのいずれかを含む動画のみ通過する。
 
@@ -289,7 +303,7 @@ def filter_by_keywords(videos: list, require_keywords) -> list:
     """
     if not require_keywords:
         return videos
-    return [v for v in videos if any(kw in v.get('title', '') for kw in require_keywords)]
+    return [v for v in videos if any(_keyword_matches(v.get('title', ''), kw) for kw in require_keywords)]
 
 
 def filter_by_duration(videos: list, durations: dict, min_seconds: int = 300) -> list:

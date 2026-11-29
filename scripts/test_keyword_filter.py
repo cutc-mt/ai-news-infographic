@@ -44,6 +44,20 @@ class TestFilterByKeywords(unittest.TestCase):
         result = filter_by_keywords(videos, [])
         self.assertEqual(len(result), 1)
 
+    def test_explains_no_false_positive(self):
+        """ASCII部分一致の誤検知除外: 'EXPLAINS'内の'AI'では通過しない"""
+        videos = [
+            {'video_id': 'v1', 'title': '【北朝鮮の貧困と飢餓】格差と困窮／ロシアマネーで好景気【PIVOT EXPLAINS】'},
+        ]
+        result = filter_by_keywords(videos, ['AI', 'GPT', 'Claude', 'Gemini'])
+        self.assertEqual(result, [])
+
+    def test_ai_adjacent_to_katakana_passes(self):
+        """'AIエージェント'等、非ASCII隣接のAIは通過する"""
+        videos = [{'video_id': 'v1', 'title': 'AIエージェントが仕事を変える'}]
+        result = filter_by_keywords(videos, ['AI'])
+        self.assertEqual(len(result), 1)
+
     def test_mixed(self):
         """混在ケース: AI関連のみ残る"""
         videos = [

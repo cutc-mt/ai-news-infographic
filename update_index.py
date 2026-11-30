@@ -80,7 +80,7 @@ def update_index_html(index_file_path, docs_folders):
 <h2>🧠 AIニュースナレッジグラフ</h2>
 <p>全インフォグラフィックをグラフ化したナレッジベース（Graphify）</p>
 <ul>
-  <li><a href="docs/graph/merged-graph.html">統合グラフ（1,497 nodes、2026年6月〜2026年10月）</a></li>
+  <li><a href="docs/graph/merged-graph.html">統合グラフ（1,953 nodes、2026年6月〜2026年11月）</a></li>
   <li><a href="docs/graph/202509.html">2025年9月</a></li>
   <li><a href="docs/graph/202510.html">2025年10月</a></li>
   <li><a href="docs/graph/202511.html">2025年11月</a></li>
@@ -95,7 +95,8 @@ def update_index_html(index_file_path, docs_folders):
   <li><a href="docs/graph/202608.html">2026年8月</a></li>
   <li><a href="docs/graph/202609.html">2026年9月</a></li>
   <li><a href="docs/graph/202610.html">2026年10月</a></li>
-  <li><a href="docs/graph/202611-wip.html">🔄 2026年11月（暫定版）</a></li>
+  <li><a href="docs/graph/202611.html">2026年11月</a></li>
+  <li><a href="docs/graph/202612-wip.html">🔄 2026年12月（暫定版）</a></li>
 </ul>
 """
         updated_index_content = updated_index_content.replace(

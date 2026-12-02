@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>【衝撃論文】AIがAIのシナプス（重み）を直接書き換えて性能アップ——MITの「Weight-Space Programming」を解説</title>
+<link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#131313;
+    --panel:#1C1C1C;
+    --panel2:#262626;
+    --line:#383838;
+    --ink:#F2F0ED;
+    --sub:#B5B1AC;
+    --main:#FF4D5E;
+    --main-deep:#FF8A93;
+    --main-soft:rgba(255,77,94,.11);
+    --accent:#FF9E64;
+    --accent-soft:rgba(255,158,100,.12);
+    --warm:#F5C5C5;
+    --warm-soft:rgba(245,197,197,.09);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;line-height:1.8}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+  header.hero{background:linear-gradient(150deg,#0E0E0E 0%,#1C1C1C 55%,#241417 100%);border:1px solid var(--line);border-radius:20px;padding:36px 28px;margin-bottom:28px;position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;right:-70px;top:-70px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(255,77,94,.22),transparent 70%)}
+  header.hero::before{content:"";position:absolute;left:-90px;bottom:-90px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,158,100,.14),transparent 70%)}
+  .hero .tag{display:inline-block;background:var(--main-soft);color:var(--main);border:1px solid rgba(255,77,94,.45);font-size:12px;font-weight:700;letter-spacing:.12em;padding:4px 14px;border-radius:999px;margin-bottom:14px}
+  .hero h1{font-size:clamp(20px,3.4vw,30px);line-height:1.45;margin-bottom:12px}
+  .hero h1 .hl{color:var(--main)}
+  .hero h1 .hl2{color:var(--accent)}
+  .hero p{color:var(--sub);font-size:14px;max-width:840px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub)}
+  .hero .meta span{background:rgba(255,255,255,.07);border:1px solid var(--line);padding:3px 12px;border-radius:999px}
+  .hero .meta a{color:var(--main-deep);text-decoration:none}
+  .leadbox{margin-top:20px;background:var(--main-soft);border:1px solid rgba(255,77,94,.4);border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+  .leadbox .icon{flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--main);color:#131313;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+  .leadbox .bubble{font-size:13.5px;color:var(--main-deep);font-family:'Yomogi',cursive;line-height:1.9}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 18px;position:relative;box-shadow:0 2px 8px rgba(14,14,14,.6)}
+  .card.full{grid-column:1/-1}
+  .card h2{font-size:16.5px;margin-bottom:4px;line-height:1.5;color:var(--main-deep)}
+  .card h2 small{display:block;font-size:11.5px;color:var(--sub);font-weight:600;letter-spacing:.04em;margin-top:2px}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:2px 10px;border-radius:999px;margin-bottom:8px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(255,158,100,.4)}
+  .badge.cy{background:var(--main-soft);color:var(--main);border-color:rgba(255,77,94,.4)}
+  .badge.warm{background:var(--warm-soft);color:var(--warm);border-color:rgba(245,197,197,.4)}
+  .card p{font-size:13.5px;color:var(--ink);margin-top:8px}
+  .card ul{margin:8px 0 0 1.2em;font-size:13px;color:var(--ink)}
+  .card li{margin-bottom:4px}
+  .card .say{margin-top:12px;background:var(--accent-soft);border:1px solid rgba(255,158,100,.35);border-radius:12px;padding:10px 12px;position:relative}
+  .card .say::before{content:"";position:absolute;left:18px;top:-7px;width:14px;height:14px;background:var(--panel);border-left:1px solid rgba(255,158,100,.35);border-top:1px solid rgba(255,158,100,.35);transform:rotate(45deg)}
+  .card .say .name{font-size:10.5px;color:var(--accent);font-weight:700;letter-spacing:.06em}
+  .card .say .txt{font-family:'Yomogi',cursive;font-size:13px;color:var(--ink);line-height:1.9}
+  .kpi{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .kpi div{flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
+  .kpi .num{font-size:22px;font-weight:800;color:var(--main)}
+  .kpi .lbl{font-size:11px;color:var(--sub)}
+  .arrow-flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12.5px}
+  .arrow-flow span{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--ink)}
+  .arrow-flow .ar{color:var(--accent);font-weight:800}
+  .note{margin-top:8px;font-size:11.5px;color:var(--sub)}
+  .card .watch{display:inline-block;margin-top:12px;font-size:11.5px;font-weight:700;color:var(--main);text-decoration:none;border:1px solid rgba(255,77,94,.45);background:var(--main-soft);border-radius:999px;padding:4px 14px}
+  .card .watch:hover{background:rgba(255,77,94,.22)}
+  .card.full.watchcard{background:linear-gradient(140deg,#1C1C1C 0%,#241417 100%);text-align:center}
+  .card.full.watchcard .btn{display:inline-block;margin-top:12px;background:var(--main);color:#131313;font-weight:800;font-size:15px;text-decoration:none;border-radius:14px;padding:12px 28px}
+  .card.full.watchcard .btn.sub{background:var(--panel2);color:var(--main-deep);border:1px solid rgba(255,77,94,.45);font-weight:700;font-size:13px;margin-left:8px}
+  .card.full.watchcard .links{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .card.full.watchcard .links a{font-size:11.5px;color:var(--accent);text-decoration:none;background:var(--accent-soft);border:1px solid rgba(255,158,100,.4);border-radius:999px;padding:4px 14px}
+  .topic-list{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+  .topic-list div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .topic-list .t{font-size:13px;font-weight:700;color:var(--main-deep)}
+  .topic-list .m{font-size:11px;color:var(--sub)}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}.leadbox{flex-direction:column}.topic-list{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="tag">ギリギリ開発会議 by ボイスアップラボ 2026.12.02</span>
+  <h1><span class="hl">AIが別のAIのシナプスを直接書き換えて性能アップ</span>——誤差逆伝播に頼らない「<span class="hl2">重み空間プログラミング</span>」を解説する衝撃論文回</h1>
+  <p>2026年11月にMITが発表した論文を解説する「ギリギリ開発会議」。OpenAIのGPT-6 AstraにAlibabaの小型モデルQwen3.5-0.8Bの重み（シナプスに相当する数値）を直接編集させたところ、わずか0.016%の書き換えで数学の正答率が約6倍に跳ね上がりました。ゲームを一度も遊ばせずにルールから高スコアを出す、自動運転の不具合を直すなど、8種類の実験と批判・安全性論争までをカード18枚に整理しました。</p>
+  <div class="meta">
+    <span>📺 チャンネル：<a href="https://www.youtube.com/@girigirikk">ギリギリ開発会議 by ボイスアップラボ</a></span>
+    <span>🔗 <a href="https://www.youtube.com/watch?v=DKmmD1QYTiU">youtube.com/watch?v=DKmmD1QYTiU</a></span>
+    <span>📅 2026年12月2日公開</span>
+    <span>🧠 元論文：MIT CSAIL「Weight-Space Programming」（2026年11月）</span>
+  </div>
+  <div class="leadbox">
+    <div class="icon">⚡</div>
+    <div class="bubble">「AIが学習も再トレーニングもせず、別のAIの中身を覗いて、悪いところだけ直接直しちゃったんです。重み全体の0.016%を書き換えただけで数学の正答率が約6倍。勾配降下に頼らない、まったく新しい改善の道です。」</div>
+  </div>
+</header>
+
+<div class="grid">
+
+  <div class="card full">
+    <span class="badge cy">SUMMARY</span>
+    <h2>この配信のまとめ<small>ギリギリ開発会議 — 11月の衝撃論文を解説する回</small></h2>
+    <p>2026年12月2日公開。ボイスアップラボの開発系チャンネル「ギリギリ開発会議」が、<b>2026年11月2日ごろにMIT CSAILの研究チームが発表した論文</b>を解説する回です。内容は、OpenAIの大規模モデル「GPT-6 Astra」にAlibabaの小型モデル「Qwen3.5-0.8B」の重みを直接編集させると、<b>学習・勾配降下・微調整なしで</b>性能が大幅に向上したというもの。研究チームはこの手法を「<b>Weight-Space Programming（重み空間プログラミング）</b>」と名付けました。ゲームAIの重みだけを見せて何のゲームか当てさせる、重みをゼロから書かせる、といった8種類の実験と、「6倍」を巡る批判、AI安全性論争まで、開発者視点で掘り下げます。</p>
+    <div class="topic-list">
+      <div><div class="t">核心</div><div class="m">0.016%の重み直接編集</div></div>
+      <div><div class="t">結果</div><div class="m">数学正答率 約6倍向上</div></div>
+      <div><div class="t">8実験</div><div class="m">重みの読み書き能力</div></div>
+      <div><div class="t">論争</div><div class="m">評価批判と安全性警告</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">PAPER</span>
+    <h2>論文の核心：重み＝「シナプス」を直接書き換える<small>MIT CSAIL・Weight-Space Programming</small></h2>
+    <p>ニューラルネットワークの内部には「<b>重み</b>（weights）」と呼ばれる膨大な数値があり、人間の脳でいえば<b>神経細胞同士のつながりの強さ（シナプス）</b>に相当します。これまでAIの性能改善は、学習データを与えて勾配降下（誤差逆伝播）で重みを調整するのが常識でした。MIT CSAIL（Rikiya Takehi氏ら4名）が発表した「Weight-Space Programming」は、この常識に挑む手法——<b>別のAI（LLM）が重みを生で読み、原因箇所を特定し、ピンポイントで書き換える</b>ものです。</p>
+    <div class="arrow-flow">
+      <span>LLMが重みを読む</span><span class="ar">→</span><span>不具合箇所を診断</span><span class="ar">→</span><span><b>重みを直接書き換え</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">PAPER</span>
+    <h2>何をしたか：GPT-6 AstraがQwen3.5-0.8Bを修理<small>約8億個の重みを持つ「患者」</small></h2>
+    <div class="kpi">
+      <div><div class="num">約8億個</div><div class="lbl">Qwen3.5-0.8Bの重みの総数</div></div>
+      <div><div class="num">131,072個</div><div class="lbl">実際に書き換えた重み</div></div>
+    </div>
+    <p>実験対象はAlibaba公開の小型モデル<b>Qwen3.5-0.8B</b>（約8億個の重み）。このモデルは数学問題を解かせると、同じ推論を繰り返して出力上限に達するまで答えを出せない「<b>ループ</b>」に陥る欠陥がありました。研究チームはGPT-6 AstraにQwenの重みを調べさせ、ループの原因になる<b>第15層・第19層</b>の特定の重みを修正させます。変更対象は<b>13万1,072個＝全体のわずか0.016%</b>。「患者」を診断して患部だけを切る、手術のようなアプローチです。</p>
+    <ul>
+      <li>8億個中13万1,072個＝0.016%だけ書き換え</li>
+      <li>修正対象は第15層・第19層のループ原因箇所</li>
+      <li>勾配降下・追加学習は一切使わず直接編集</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">RESULTS</span>
+    <h2>結果：数学正答率が「約6倍」に跳ね上がる<small>3つのベンチマークの改善幅</small></h2>
+    <div class="kpi">
+      <div><div class="num">7.9→48.1%</div><div class="lbl">MATH-500（数学）正答率</div></div>
+      <div><div class="num">13.8→67.1%</div><div class="lbl">GSM8K（文章題）正答率</div></div>
+      <div><div class="num">21.0→62.3%</div><div class="lbl">IFEval（命令追従）成績</div></div>
+    </div>
+    <p>重みを0.016%書き換えた結果、数学ベンチマーク<b>MATH-500</b>の正答率は7.9%から48.1%へ（約6倍）、小学校レベルの文章題<b>GSM8K</b>は13.8%から67.1%へ上昇。さらに指示に従う能力を測る<b>IFEval</b>も21.0%から62.3%へと改善し、数学以外のタスクにも効果が波及しました。研究者本人がXで報告した「0.016%を直接変更しただけで数学性能が最大6倍、命令追従も3倍、勾配もトレーニングもなし」という投稿が大きな反響を呼びました。</p>
+    <p class="note">日本時間2026年11月2日ごろの発表・報告です。</p>
+  </div>
+
+  <div class="card">
+    <span class="badge">RESULTS</span>
+    <h2>なぜ上がったか：推論ループの解消<small>「数学が6倍賢くなった」ではない</small></h2>
+    <p>改善の主因は、<b>数学の知識を新たに教え込んだのではなく、答えにたどり着けなくなる欠陥を取り除いた</b>ことです。修正前のQwenはMATH-500の回答の<b>93%が出力上限の3万2,768トークンに達し</b>、同じ推論を繰り返すうちに回答できずに終わっていました。修正後は上限到達が<b>33.1%まで減少</b>。つまり「解く力そのものが6倍になった」というより、<b>もともと持っていた力を出せるようになった</b>という側面が大きいと報告されています。</p>
+    <div class="arrow-flow">
+      <span>修正前：93%が出力上限に到達</span><span class="ar">→</span><span>ループ原因の重みを修正</span><span class="ar">→</span><span><b>上限到達33.1%に減少</b></span>
+    </div>
+    <div class="say"><div class="name">論文の注記</div><div class="txt">「数学を教えたわけじゃない。詰まっていた回路を通しただけ。持っていた力がやっと出せた、という話です。」</div></div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">METHOD</span>
+    <h2>「学習」との決定的な違い<small>誤差逆伝播に頼らない新しい道</small></h2>
+    <p>通常のAI改善は、大量データで損失を計算し、誤差逆伝播（勾配降下）で重みを少しずつ動かす「学習」が支配的です。今回の手法は<b>勾配も学習データも使わず、LLMが重みを“読んで”問題箇所を推理し、直接数値を書き換える</b>点が根本的に異なります。配信で繰り返されるのが「誤差逆伝播に頼らない新しい道」というフレーズで、モデル改善の選択肢が「学習」の一択ではなくなった、というインパクトを開発者視点で強調します。</p>
+    <ul>
+      <li>学習データ収集・再トレーニングが不要</li>
+      <li>勾配計算なしでピンポイント修理が可能</li>
+      <li>小規模モデルを現場で直す「かかりつけ医」像</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">METHOD</span>
+    <h2>どう編集したのか：80回のPython実行<small>「眺めた瞬間に直した」ではない</small></h2>
+    <p>Astraは重みをテキストとして受け取り、プロンプト内で扱った上で、<b>Pythonのコード実行とフォワードパス（推論実行）でモデルの動作を分析し、修正の効果を繰り返し確認</b>しながら編集を進めました。成功した実験では<b>80回のPython実行</b>が記録されています。一瞬で直したように見えて、その実は「コードで検証を繰り返すエンジニアリングの過程」であり、この点が後述する批判の焦点にもなります。</p>
+    <ul>
+      <li>重みはテキストとしてプロンプトに渡される</li>
+      <li>コード実行とフォワードパスで効果検証</li>
+      <li>成功例では80回のPython実行を記録</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">EXPERIMENTS</span>
+    <h2>8種類の実験①：重みからゲームを「当てる」<small>遊ばせずに、ルールを読むだけで高スコア</small></h2>
+    <p>論文の実験はQwenの修理だけではありません。合計8種類の実験で、LLMが別のニューラルネットワークの重みを読み書きする能力が試されました。その一つが<b>ゲームAIの識別</b>：ゲームをプレーするよう学習した小型ネットワークの重みだけをAstraに見せて何のゲームか尋べると、<b>Breakout・Pong・Pac-Man・Freeway</b>の4種類を正しく言い当てました。さらにAstra自身にゲームをプレーするネットワークをゼロから書かせる実験も行われ、<b>従来の強化学習で作ったものを上回る成績</b>を示した例があったと報告されています。動画概要の「ゲームを一度も遊ばせず、ルールを読むだけで高スコア」はこの一連の成果を指します。</p>
+    <ul>
+      <li>重みだけ見せて4種のゲームを正しく識別</li>
+      <li>強化学習を介さずネットワークをゼロから作成</li>
+      <li>RLで学習したネットワークを上回った例も</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">EXPERIMENTS</span>
+    <h2>8種類の実験②：自動運転モデルの不具合修理<small>他モデルの「直す」応用</small></h2>
+    <p>配信では、QwenやゲームAI以外にも<b>自動運転モデルの不具合を修理する実験</b>にも触れられます。論文の8種類の実験には、モデル同士を区別するタスク（ユーザーの同意を示すモデルと正しい答えを出すモデルの判別など）も含まれており、実行時の注意の測定値を追加で与えて初めて成功したケースも報告されています。診断対象は言語モデルに限らず、<b>動作するネットワーク一般に「検査と修理」を適用できる</b>方向性が示されている点が、開発者の関心を引く部分です。</p>
+    <div class="arrow-flow">
+      <span>言語モデル（Qwen）</span><span class="ar">＋</span><span>ゲームAI（識別・生成）</span><span class="ar">＋</span><span><b>自動運転モデルの修理など</b></span>
+    </div>
+    <p class="note">配信の説明では、動かない・答えられない系の不具合を重みレベルで直す例として紹介されました。</p>
+  </div>
+
+  <div class="card">
+    <span class="badge">LIMITS</span>
+    <h2>限界①：Gemma 3 270Mでは効果なし<small>「明確な欠陥」があるときだけ効く</small></h2>
+    <p>この手法はどんなAIにも通用するわけではありません。研究チームが、推論ループがほとんど起きない別の小型モデル<b>「Gemma 3 270M」</b>に同じ手法を試したところ、<b>数学性能の向上は1ポイント未満</b>でした。明確な欠陥がないモデルには「直すべき患部」がないためです。X上では「はっきりした欠陥があるときにLLMがそれを編集で取り除ける、という話に過ぎないのでは」という疑義も呈され、<b>正常に動くAIの知能を底上げできるかはまだ分かっていない</b>のが現状です。</p>
+    <div class="kpi">
+      <div><div class="num">&lt;1pt</div><div class="lbl">Gemma 3 270Mでの改善幅</div></div>
+      <div><div class="num">0.016%</div><div class="lbl">欠陥があれば効く編集範囲</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">LIMITS</span>
+    <h2>限界②：批判「従来のMLエンジニアリングでは？」<small>発表翌日から始まった論争</small></h2>
+    <p>研究発表の翌日から、開発者の<b>Matthew Honnibal氏やSean Goedecke氏</b>らが、Qwenの修正は<b>従来の機械学習エンジニアも行うような分析手法</b>（コードで分析し繰り返し検証する）によって実現されたのではないかと指摘しました。また「数値の0.016%書き換えで数学性能6倍」という要約自体が<b>誤解を招きやすい</b>（ループ解消が主因）という批判もあり、日本語圏でも「研究の説明が誤解を招く」との報道が出ています。衝撃的な数字と実態の間にある落差を理解することが、配信での読み解きの中心です。</p>
+    <ul>
+      <li>「80回のPython実行」は熟練エンジニアの再現とも読める</li>
+      <li>「6倍」はループ解消効果が主因と研究自体も明記</li>
+      <li>正常モデルの知能向上は未実証</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">VIEWS</span>
+    <h2>専門家の見方①：「遺伝子編集」的な可能性<small>モデルの保守・修復の新しい選択肢</small></h2>
+    <p>この手法を「ニューラルネットワークの<b>遺伝子編集</b>のような」アプローチと評したのは、Databricksのスタッフ<b>Yuchen Jin氏</b>です。AIが別のAIの内部構造を直接書き換えられる事実は、<b>モデルの保守・修復の新しい選択肢</b>として注目されています。これまで重みは人間にもAI自身にも「なぜそうなっているのか説明しづらい数字の塊」でしたが、大規模モデルがその数字を読み解き、狙った箇所だけ変えられる可能性が示された、というのが評価の核心です。</p>
+    <div class="say"><div class="name">評者の比喩</div><div class="txt">「重み空間を‘編集できる’なら、モデルは使い捨てじゃなくなる。壊れたところを直して長く使い続ける文化が生まれるかもしれません。」</div></div>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">VIEWS</span>
+    <h2>専門家の見方②：PauseAIの警告<small>「民主的統制が可能になるまで止めるべき」</small></h2>
+    <p>一方、AIの安全性を訴える団体<b>PauseAI</b>の代表<b>Maxime Fournes氏</b>は、この種の技術が確立されれば<b>危険な進展が加速しかねない</b>と警告し、<b>民主的な統制が可能になるまで開発を止めるべき</b>だと主張しています。AIがAIの内部を書き換える能力は、便利であることと制御の難しさが増すことが<b>表裏一体</b>である、という論点です。配信でも「便利さとリスクが同時に上がる技術」の扱いが論じられます。</p>
+    <ul>
+      <li>モデル自己改変の連鎖につながり得る懸念</li>
+      <li>統制手段が整う前の加速への警戒</li>
+      <li>開発側・安全側どちらの立場も踏まえた解説</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">CONTEXT</span>
+    <h2>RSI（再帰的自己改善）との関係<small>AIがAIを作る循環に「重み直接編集」が加わる</small></h2>
+    <p>現在のAI開発では、AI自身が次世代AIの研究開発に参加する「<b>再帰的自己改善（RSI）</b>」の議論が進んでいます。これまでのRSIは、AIが論文を読む・実験を計画する・学習プログラムを改良する、という<b>“コードとデータの層”</b>での貢献が主でした。今回の研究が加えた新しい方向は、<b>AIが別のAIの重みそのものを直接分析・書き換える</b>という層です。ただし実験対象は0.8B級の小型モデルであり、Astraが改良したのは自分自身ではない——完全なRSIではなく、<b>RSIの部品が一つ増えた</b>という位置づけが正確です。</p>
+    <div class="arrow-flow">
+      <span>コード・データ層でのRSI</span><span class="ar">＋</span><span>重み直接編集層（新規）</span><span class="ar">→</span><span><b>自己改善の経路が拡大</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">CONTEXT</span>
+    <h2>研究チームの見通し<small>「重みはLLMによって直接最適化される」</small></h2>
+    <p>研究チームは発表文で「<b>最先端のLLMは、ニューラルネットワークの重みを直接読み書きする能力が驚くほど高く、人間や従来のアルゴリズムから予想される水準を大きく超えている</b>」と述べ、さらに「<b>ニューラルネットワークの重みは近い将来、その意味を推論するLLMによって直接最適化されるようになるだろう</b>」という見通しを示しています。重みの調整を人間が設計した計算手法に任せてきた時代に、AI自身が直接関与する道が開いた、という宣言です。</p>
+    <ul>
+      <li>重みの読み書き能力は想定を上回る水準</li>
+      <li>「LLMによる重みの直接最適化」を近未来像として提示</li>
+      <li>コスト面の比較（学習 vs 編集）は今後の課題</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">IMPLICATIONS</span>
+    <h2>現場の開発者にとっての意味<small>「ピンポイント修理」の時代に向けて</small></h2>
+    <p>小規模モデルを現場で使う開発者にとって、今回の研究が現実味を帯びさせてくるのは<b>「学習データを集め直す代わりにピンポイントで直す」</b>選択肢です。ただし現時点で実証されているのは、明確な欠陥（ループなど）の発見と修正まで。効果が限定的なケース（Gemma 3 270M）、通常の学習と比べたコスト効率の比較、巨大モデルへの拡張性は未解決で、直ちに実務投入できる技術ではない点は配信でも強調されます。</p>
+    <ul>
+      <li>使える場面：原因の特定した欠陥の修正</li>
+      <li>まだ分からない：コスト効率・巨大モデルへの拡張</li>
+      <li>「6倍」の誇張には注意した読み方が必要</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">CHANNEL</span>
+    <h2>ギリギリ開発会議 by ボイスアップラボとは<small>AI開発の最前線を解説する開発系チャンネル</small></h2>
+    <p>「ギリギリ開発会議」は、ボイスアップラボ株式会社が運営する開発系YouTubeチャンネル。AI導入相談や開発業務の受託を行う同社が、話題の論文やAI開発のトレンドを開発者の視点で解説しています。本回のような「衝撃論文」を扱う際も、目立つ数字（0.016%・6倍）の背景にある実験条件や批判を丁寧に拾うのが持ち味です。AI導入・開発の相談窓口としての情報発信も行っています。</p>
+    <ul>
+      <li>論文解説を開発者視点で行う配信シリーズ</li>
+      <li>運営はAI開発受託のボイスアップラボ株式会社</li>
+      <li>最新のAI研究ニュースを継続的に配信</li>
+    </ul>
+  </div>
+
+  <div class="card full watchcard">
+    <span class="badge cy">WATCH</span>
+    <h2>元動画を見る<small>ギリギリ開発会議 by ボイスアップラボ — 【衝撃論文】AIがAIのシナプスを直接書き換えて性能アップ</small></h2>
+    <p>2026年12月2日公開。MITの「Weight-Space Programming」を解説する回。0.016%の重み書き換えで数学正答率約6倍、ゲームを遊ばずに高スコア、自動運転の不具合修理、誤差逆伝播に頼らない新しい道——11月の衝撃論文の全体像を開発会議形式で掘り下げています。</p>
+    <a class="btn" href="https://www.youtube.com/watch?v=DKmmD1QYTiU">▶ YouTubeで視聴する</a>
+    <a class="btn sub" href="https://www.youtube.com/@girigirikk">ギリギリ開発会議 チャンネル</a>
+    <div class="links">
+      <a href="https://www.youtube.com/watch?v=DKmmD1QYTiU">youtube.com/watch?v=DKmmD1QYTiU</a>
+      <a href="https://rikiyat.github.io/blog/weight-space-programming/">研究チームの発表文（Weight-Space Programming）</a>
+      <a href="https://voiceapp-lab.com">ボイスアップラボ株式会社</a>
+    </div>
+    <p class="note">※ 本ページは動画概要欄・研究チーム発表文・複数の公表報道（AI新聞・ITmedia等）に基づく要約です。数値は報道時点の情報であり、正確な実験条件は元論文・発表文をご確認ください。</p>
+  </div>
+
+</div>
+</div>
+</body>
+</html>

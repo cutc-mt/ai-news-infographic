@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIをやり込むと、どんなエージェント環境になるのか？ Mac mini常駐×Claude Code・Codexの裏側【いけともch】</title>
+<link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E1316;
+    --panel:#161D22;
+    --panel2:#1E272E;
+    --line:#313E48;
+    --ink:#F0F4F6;
+    --sub:#AAB8C1;
+    --main:#F49D37;
+    --main-deep:#FBC98E;
+    --main-soft:rgba(244,157,55,.12);
+    --accent:#4C9BE8;
+    --accent-soft:rgba(76,155,232,.14);
+    --warm:#FFD9A0;
+    --warm-soft:rgba(255,217,160,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;line-height:1.8}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+  header.hero{background:linear-gradient(150deg,#0A0E11 0%,#161D22 55%,#232015 100%);border:1px solid var(--line);border-radius:20px;padding:36px 28px;margin-bottom:28px;position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;right:-70px;top:-70px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(244,157,55,.22),transparent 70%)}
+  header.hero::before{content:"";position:absolute;left:-90px;bottom:-90px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(76,155,232,.16),transparent 70%)}
+  .hero .tag{display:inline-block;background:var(--main-soft);color:var(--main);border:1px solid rgba(244,157,55,.45);font-size:12px;font-weight:700;letter-spacing:.12em;padding:4px 14px;border-radius:999px;margin-bottom:14px}
+  .hero h1{font-size:clamp(20px,3.4vw,30px);line-height:1.45;margin-bottom:12px}
+  .hero h1 .hl{color:var(--main)}
+  .hero h1 .hl2{color:var(--accent)}
+  .hero p{color:var(--sub);font-size:14px;max-width:840px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub)}
+  .hero .meta span{background:rgba(255,255,255,.07);border:1px solid var(--line);padding:3px 12px;border-radius:999px}
+  .hero .meta a{color:var(--main-deep);text-decoration:none}
+  .leadbox{margin-top:20px;background:var(--main-soft);border:1px solid rgba(244,157,55,.4);border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+  .leadbox .icon{flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--main);color:#0E1316;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+  .leadbox .bubble{font-size:13.5px;color:var(--main-deep);font-family:'Yomogi',cursive;line-height:1.9}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 18px;position:relative;box-shadow:0 2px 8px rgba(10,14,17,.6)}
+  .card.full{grid-column:1/-1}
+  .card h2{font-size:16.5px;margin-bottom:4px;line-height:1.5;color:var(--main-deep)}
+  .card h2 small{display:block;font-size:11.5px;color:var(--sub);font-weight:600;letter-spacing:.04em;margin-top:2px}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:2px 10px;border-radius:999px;margin-bottom:8px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(76,155,232,.4)}
+  .badge.cy{background:var(--main-soft);color:var(--main);border-color:rgba(244,157,55,.4)}
+  .badge.warm{background:var(--warm-soft);color:var(--warm);border-color:rgba(255,217,160,.4)}
+  .card p{font-size:13.5px;color:var(--ink);margin-top:8px}
+  .card ul{margin:8px 0 0 1.2em;font-size:13px;color:var(--ink)}
+  .card li{margin-bottom:4px}
+  .card .say{margin-top:12px;background:var(--accent-soft);border:1px solid rgba(76,155,232,.35);border-radius:12px;padding:10px 12px;position:relative}
+  .card .say::before{content:"";position:absolute;left:18px;top:-7px;width:14px;height:14px;background:var(--panel);border-left:1px solid rgba(76,155,232,.35);border-top:1px solid rgba(76,155,232,.35);transform:rotate(45deg)}
+  .card .say .name{font-size:10.5px;color:var(--accent);font-weight:700;letter-spacing:.06em}
+  .card .say .txt{font-family:'Yomogi',cursive;font-size:13px;color:var(--ink);line-height:1.9}
+  .num-chip{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;background:var(--main);color:#0E1316;font-weight:800;font-size:14px;margin-right:8px;vertical-align:middle}
+  .kpi{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .kpi div{flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
+  .kpi .num{font-size:20px;font-weight:800;color:var(--main)}
+  .kpi .lbl{font-size:11px;color:var(--sub)}
+  .arrow-flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12.5px}
+  .arrow-flow span{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--ink)}
+  .arrow-flow .ar{color:var(--accent);font-weight:800}
+  .note{margin-top:8px;font-size:11.5px;color:var(--sub)}
+  .card .watch{display:inline-block;margin-top:12px;font-size:11.5px;font-weight:700;color:var(--main);text-decoration:none;border:1px solid rgba(244,157,55,.45);background:var(--main-soft);border-radius:999px;padding:4px 14px}
+  .card .watch:hover{background:rgba(244,157,55,.22)}
+  .card.full.watchcard{background:linear-gradient(140deg,#161D22 0%,#232015 100%);text-align:center}
+  .card.full.watchcard .btn{display:inline-block;margin-top:12px;background:var(--main);color:#0E1316;font-weight:800;font-size:15px;text-decoration:none;border-radius:14px;padding:12px 28px}
+  .card.full.watchcard .btn.sub{background:var(--panel2);color:var(--main-deep);border:1px solid rgba(244,157,55,.45);font-weight:700;font-size:13px;margin-left:8px}
+  .card.full.watchcard .links{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .card.full.watchcard .links a{font-size:11.5px;color:var(--accent);text-decoration:none;background:var(--accent-soft);border:1px solid rgba(76,155,232,.4);border-radius:999px;padding:4px 14px}
+  .topic-list{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+  .topic-list div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .topic-list .t{font-size:13px;font-weight:700;color:var(--main-deep)}
+  .topic-list .m{font-size:11px;color:var(--sub)}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}.leadbox{flex-direction:column}.topic-list{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="tag">いけともch 2026.12.02 公開</span>
+  <h1>AIをやり込むと、どんなエージェント環境になるのか？——<span class="hl">Mac mini常駐×Claude Code・Codex</span>の裏側を全公開。明日から少しずつ真似できる<span class="hl2">実践5ステップ</span>も</h1>
+  <p>Mac miniを常時稼働させ、OrcaからClaude CodeやCodexに仕事を任せる普段の環境を紹介します。実際の稼働ログをもとに、端末、エージェント、スキル、記録、定期実行をどう組み合わせているかを解説。明日から試せる5ステップ（エージェントアプリを入れる→フォルダにルールと記録を残す→決まった仕事を自動化する→複数のAIに分担させる→常時稼働させる）を、約1時間の実演で凝縮しました。</p>
+  <div class="meta">
+    <span>📺 チャンネル：<a href="https://www.youtube.com/@iketomo-ch">いけともch</a></span>
+    <span>🔗 <a href="https://www.youtube.com/watch?v=J0e2nsjMtII">youtube.com/watch?v=J0e2nsjMtII</a></span>
+    <span>📅 2026年12月2日 公開</span>
+    <span>⏱ 約60分・目次つき</span>
+  </div>
+  <div class="leadbox">
+    <div class="icon">🖥</div>
+    <div class="bubble">「AIエージェントって結局どう使えばいいの？」への答えとして、私が1か月運用してできあがった環境を全部見せます。Mac mini 1台にエージェントを常駐させ、Orcaで指示を出し、Claude CodeとCodexに分担させる。特別な技術は不要で、明日から1ステップずつ真似できますよ。」</div>
+  </div>
+</header>
+
+<div class="grid">
+
+  <div class="card full">
+    <span class="badge cy">SUMMARY</span>
+    <h2>この動画のまとめ<small>いけともch — Mac mini常駐エージェント環境の完全公開</small></h2>
+    <p>2026年12月2日公開・約1時間。①オープニング（0:00）、②1か月のAI稼働ログ（2:30）、③AIエージェント体制の6層（5:25）、④実践5ステップの全体像（14:50）、⑤各ステップの実演（22:15〜）、⑥ハンズオン・ストイシアン・フロンティア・リーダーズの案内（58:35〜）で構成。<b>実際の稼働ログをもとに、端末・エージェント・スキル・記録・定期実行をどう組み合わせるか</b>を解説し、Claude CodeとCodexの連携、スマホ・Stream Deckからの依頼管理まで実演します。</p>
+    <div class="topic-list">
+      <div><div class="t">稼働ログ</div><div class="m">1か月の実績を振り返る</div></div>
+      <div><div class="t">6層の体制</div><div class="m">端末→エージェント→記録</div></div>
+      <div><div class="t">実践5ステップ</div><div class="m">明日から真似できる順番</div></div>
+      <div><div class="t">常時稼働</div><div class="m">Mac mini×Orca×連携</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">02:30</span>
+    <h2>1か月のAI稼働ログ<small>「口先ではなくログで見せる」説得力</small></h2>
+    <p>動画は、いけともさんの手元にある<b>1か月分のAIエージェント稼働ログ</b>の見せから始まります。どのくらいの頻度で依頼を出し、何時間ぶんの仕事をAIが処理したかを実データで振り返ることで、「エージェント環境を組むと生活がどう変わるか」が具体的にイメージできる構成。<b>感覚ではなく記録で語る</b>ことが、この動画全体の一貫した姿勢で、後半の「フォルダに記録を残す」ステップにも通じています。</p>
+    <div class="say"><div class="name">動画の切り口</div><div class="txt">「AIを使っている気になっているだけか、本当に仕事が回っているのか。見分ける一番確かな方法は、稼働ログを見ることなんです。」</div></div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">05:25</span>
+    <h2>AIエージェント体制の「6層」<small>端末・エージェント・スキル・記録・定期実行・管理</small></h2>
+    <p>9分にわたる動画の核心パート。<b>①端末（Mac mini）</b>、<b>②エージェント（Claude Code・Codex）</b>、<b>③スキル（手順の再利用）</b>、<b>④記録（進捗・ログ）</b>、<b>⑤定期実行（決まった仕事の自動化）</b>、<b>⑥管理（Orca・スマホ・Stream Deck）</b>の6層をどう積み上げるかを、実際の画面で層ごとに解説します。個別ツールの紹介ではなく「<b>層として考える</b>」視点が特徴で、道具が変わっても組み立て方は使い回せるのがポイントです。</p>
+    <div class="arrow-flow">
+      <span>端末</span><span class="ar">→</span><span>エージェント</span><span class="ar">→</span><span>スキル</span><span class="ar">→</span><span>記録</span><span class="ar">→</span><span><b>定期実行×管理</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">14:50</span>
+    <h2>実践5ステップの全体像<small>明日から少しずつ真似できる順番</small></h2>
+    <p>動画後半は、環境構築を誰でも辿れる5ステップに分解。①エージェントアプリを入れる（22:15）、②フォルダにルールと記録を残す（24:55）、③決まった仕事を自動化する（35:40）、④複数のAIに分担させる（38:30）、⑤常時稼働させる（46:55）。<b>一気に全部やらず、1つずつ足す</b>のが思想で、各ステップの間には「進捗を次のAIに引き継ぐ」「スキルで手順を再利用」「MCPで外部ツール接続」という補助線も登場します。</p>
+    <ul>
+      <li>①エージェントアプリ → ②ルールと記録 → ③自動化</li>
+      <li>→ ④分担 → ⑤常時稼働という順番</li>
+      <li>「明日から少しずつ」ができる粒度に分割</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">22:15</span>
+    <h2>ステップ①：エージェントアプリを入れる<small>OrcaからClaude Code・Codexに任せる入口</small></h2>
+    <p>まず入口となるアプリを導入します。いけともさんの環境では<b>Orca</b>をハブに使い、そこから<b>Claude Code</b>や<b>Codex</b>に仕事を依頼。OrcaはMac用のAIエージェント管理アプリで、複数のエージェントを並べ指示を出せるのが特徴で、複数AIの状況を1画面で見渡せるため、後の「分担」ステップの土台になります。<b>まず1つ入れて動かす</b>こと自体がゴールで、細かい設定は後回しでOKという導入の心得も説明されます。</p>
+    <div class="say"><div class="name">最初の一歩</div><div class="txt">「環境づくりで失敗する人の多くは、完璧な設計から始めようとして挫折する人。まずアプリを入れて、雑にでも1つ仕事を頼んでみる。それで十分です。」</div></div>
+  </div>
+
+  <div class="card">
+    <span class="badge">24:55</span>
+    <h2>ステップ②：フォルダにルールと記録を残す<small>AIが迷わない「縄張り」と引き継ぎをつくる</small></h2>
+    <p>仕事用フォルダに<b>ルール（こう進めてほしい手順・約束）</b>と<b>記録（やったこと・進捗）</b>をファイルで残しておくと、AIが次に同じフォルダで動くときに文脈を読んで動けます。<b>フォルダ＝縄張り</b>と考えるのがコツで、仕事の種類ごとにフォルダを分ければAIの行動範囲も明確に。人間の新入りメンバーに引き継ぎ書を渡すのと同じ発想で、エージェント環境の保守性が一気に上がります。</p>
+    <ul>
+      <li>CLAUDE.md（等）のルールファイルで前提を共有</li>
+      <li>作業ログを残し、途中経過を追跡可能に</li>
+      <li>記録があれば途中でAIを交代させても続きから再開できる</li>
+    </ul>
+    <div class="arrow-flow">
+      <span>AI-Aが途中まで実行</span><span class="ar">→</span><span>進捗を記録</span><span class="ar">→</span><span><b>AI-Bが続きから再開</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">29:50</span>
+    <h2>スキルで手順を再利用<small>1回作った型を何度も回す</small></h2>
+    <p>うまくいった仕事の手順は<b>「スキル」として保存</b>し、次からは名前を指定するだけで同じ流れを再実行します。「この流れで資料を作って」「この形式でニュースをまとめて」といった<b>手順の資産化</b>により、毎回ゼロから指示しなくてよくなり、品質も揃います。プロンプトの使い回しと違い、スキルには実行手順そのものが入るため、複雑な複数ステップの仕事ほど効果が大きい、と説明されます。</p>
+    <ul>
+      <li>成功した手順をスキル化して保存</li>
+      <li>名前を呼ぶだけで同じ流れを再実行</li>
+      <li>複数ステップの仕事ほど資産化の効果大</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">32:30</span>
+    <h2>MCPで外部ツールに接続<small>エージェントの手足を増やす</small></h2>
+    <p><b>MCP（Model Context Protocol）</b>は、AIエージェントを外部ツールやサービスに接続するための標準プロトコル。接続するとエージェントがファイル操作・データ取得・投稿など<b>外の世界を直接操作できる</b>ようになり、「調べてまとめる」から「調べて、実行して、記録する」へ能力が広がります。動画ではOrca経由でMCP接続を追加する様子と、何を接続するとどんな仕事が自動化できるかが手短に示されます。</p>
+    <div class="say"><div class="name">接続の考え方</div><div class="txt">「MCPはエージェントに『手足』を生やす作業です。まず使う道具を1つ2つだけ繋いで、実際の仕事で価値を確かめてから増やすのがおすすめ。」</div></div>
+  </div>
+
+  <div class="card">
+    <span class="badge">33:29</span>
+    <h2>実例：ニュース制作と経理<small>現場の仕事で6層を使い倒す</small></h2>
+    <p>抽象論を具体で固めるのがここの実例。<b>①ニュース制作</b>では、情報収集→要約→原文化→検証をフォルダ・ルール・スキルの組み合わせで回し、<b>②経理</b>では領収書や明細の整理・記録を定期実行に乗せます。いけともさんの普段の業務（動画・講座・会社運営）から取られた題材なので、「自分の仕事に置き換えると何を自動化できるか」を考えながら見られるのがポイント。実例→自分の業務への写像という流れが動画の実践感を支えています。</p>
+    <ul>
+      <li>ニュース制作：収集→要約→原文化→検証を分担</li>
+      <li>経理：明細整理・記録を定期実行に任せる</li>
+      <li>自分の業務のどの部分が「型」になるか考える</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">35:40</span>
+    <h2>ステップ③：決まった仕事を自動化する<small>定期実行と「儀式」の設計</small></h2>
+    <p>毎日・毎週発生する定型業務は<b>定期実行</b>に載せます。ニュースまとめ・ログ整理・下書き生成など「決まった時間に決まった手順」の仕事をMac mini上のスケジューラーで回すことで、依頼し忘れ・やり忘れが消えます。完全自律を狙わず、<b>「AIがやる→人が確認する」の儀式</b>を決めておくのが失敗しないコツ。自動化の範囲を、確認コストが低く価値が安定する仕事から広げていくのが動画の方針です。</p>
+    <div class="arrow-flow">
+      <span>定型業務を洗い出す</span><span class="ar">→</span><span>定期実行に登録</span><span class="ar">→</span><span><b>人が定期的に確認</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">38:30</span>
+    <h2>ステップ④：複数のAIに分担させる<small>Claude Code×Codexの役割分担</small></h2>
+    <p>仕事が増えたら<b>複数エージェントへの分担</b>へ。いけともの環境ではClaude CodeとCodexに役割を分け、得意分野・価格・速度で使い分けます。ポイントは「<b>同じフォルダ・同じ記録形式</b>を共有させることで、どちらに依頼しても仕事が止まらない仕組みにすること」。分担は単なる並列化ではなく、片方が詰まってももう片方や交代AIで継続できる<b>冗長性の確保</b>という意味も持ちます。</p>
+    <ul>
+      <li>得意分野・コスト・速度で使い分け</li>
+      <li>共通のフォルダと記録形式で文脈を共有</li>
+      <li>冗長性：片方が詰まっても仕事が止まらない</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">40:50</span>
+    <h2>サブエージェントと検証の分担<small>「作るAI」と「確かめるAI」を分ける</small></h2>
+    <p>一段進んだ分担が<b>サブエージェント</b>の活用。メインのエージェントが全体を指揮し、部分タスクをサブエージェントに投げて並行処理する形です。動画では<b>ニュース教材の制作</b>（42:45）を題材に、複数AIで分担した場合の検証の持ち方を実演。作成役と検証役を分けることで、AIの誤りをAIの別視点で拾える体制ができ、<b>「作った本人が正しいと言う」構造の弱さ</b>を補えます。</p>
+    <div class="say"><div class="name">検証の発想</div><div class="txt">「AIの成果物を人間が全部見るのは大変です。だから『作る担当』と『確かめる担当』を分けて、まず機械側で一段フィルタを通す。人の確認は最後の一押しに残します。」</div></div>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">43:30</span>
+    <h2>ClaudeとCodexの連携<small>エディタ横断で依頼を回す現場</small></h2>
+    <p>具体テクニックの見せ場が<b>Claude CodeとCodexの連携</b>。ターミナルで並べて動かし、同一のプロジェクトフォルダ（＝同じルールと記録）を対象に作業させることで、モデルの壁を越えた引き継ぎと分担が実現します。<b>環境を「モデルの外」に作る</b>からこそ成り立つ運用で、6層構造の「端末・フォルダ・記録」が土台として効いている部分。使用感の違いも素直に語られます。</p>
+    <div class="arrow-flow">
+      <span>Claude Codeで設計・実装</span><span class="ar">⇄</span><span>同一フォルダで記録を共有</span><span class="ar">⇄</span><span><b>Codexで継続・検証</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">46:55</span>
+    <h2>ステップ⑤：Mac miniを常時稼働<small>「依頼して放置」を可能にする土台</small></h2>
+    <p>最後のステップは<b>Mac miniの常時稼働</b>。省電力・静音のMac miniを1台常駐させるだけで、長時間かかる仕事を依頼して放置でき、夜間・外出中もエージェントが動き続けます。動画では実際のMac miniの設置状況、スリープ設定・通知・ログ確認などの運用側の工夫も紹介。 notebook PC の「開けて使う」モデルと違い、<b>「置いて働く」コンピュータ</b>という新しい関係がエージェント時代の前提になる、という話に発展します。</p>
+    <ul>
+      <li>Mac mini 1台を常駐専用機として用意</li>
+      <li>スリープ・通知・ログ確認の運用設計</li>
+      <li>「依頼して放置」ができるのが常駐の価値</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">49:30</span>
+    <h2>スマホからOrcaで依頼・Stream Deck実演<small>外出先からエージェントに仕事を投げる</small></h2>
+    <p>常駐環境の威力を体感できるのが遠隔操作パート。<b>スマホからOrcaに繋いでMac mini上のエージェントに依頼</b>を出せば、移動中の思いつきを即仕事に変えられます（49:30）。さらに<b>Stream Deck</b>（52:40）に定型依頼のボタンを割り当てる実演も。押すだけで「いつもの仕事」が走り出す物理ボタンは、依頼の friction をゼロに近づける工夫で、動画の白眉となっています。</p>
+    <div class="arrow-flow">
+      <span>スマホのOrca</span><span class="ar">→</span><span>Mac miniのエージェント</span><span class="ar">→</span><span><b>通知で完成を確認</b></span>
+    </div>
+    <p class="note">※ Stream DeckはElgatoのプログラマブルキーボード。定型操作を1キーに割り当てられます。</p>
+  </div>
+
+  <div class="card">
+    <span class="badge warm">54:40</span>
+    <h2>5ステップのまとめと学びの先<small>ハンズオン・ストイシアン・フロンティア・リーダーズ</small></h2>
+    <p>まとめでは5ステップを復習し、<b>「全部やらなくても1ステップから始められる」</b>ことが再度強調されます。動画の最後は学びの機会の案内で締め：12月12日の<b>AIエージェント連携ハンズオン</b>（Day1 基礎・体験編）、伴走型AIコーチング<b>「ストイシアン」</b>、ビジネス人のコミュニティ<b>「フロンティア・リーダーズ」</b>（第2期募集）。新刊『AIエージェント活用術』『Gemini Notebook 推し技100』などの書籍も紹介されます（58:35〜）。</p>
+    <ul>
+      <li>12/12 AIエージェント連携ハンズオン Day1（luma.com）</li>
+      <li>伴走型AIコーチング「ストイシアン」</li>
+      <li>フロンティア・リーダーズ第2期・いけともハンズオン</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">CHANNEL</span>
+    <h2>池友（いけとも）／いけともchとは<small>リモートワーク×生成AIの実践ノウハウを発信</small></h2>
+    <p>運営会社Workstyle Evolutionの池田朋弘さんによる「いけともch」。<b>リモートワーク・生成AI・AIエージェントの実務活用</b>を、自身の環境と稼働ログを公開しながら教えるのが最大の特色で、ChatGPT・Perplexity・Gemini関連の著書も多数（『ChatGPT 最強の仕事術』『AIの雇い方』『Gemini 最強のAI仕事術』など）。サブチャンネル「生成AIビジネス活用研究所」や公式LINEで、より深い情報と資料を配布しています。12月には新刊『自分の強みを120％引き出すAI仕事術 リバースナレッジ』も登場。</p>
+    <ul>
+      <li>「見せる」型のAI活用解説：実環境・実ログ主義</li>
+      <li>著書多数：ChatGPT・Perplexity・Gemini・AIエージェント</li>
+      <li>ハンズオン・コーチング・コミュニティで実践支援</li>
+    </ul>
+  </div>
+
+  <div class="card full watchcard">
+    <span class="badge cy">WATCH</span>
+    <h2>元動画を見る<small>いけともch — AIをやり込むと、どんなエージェント環境になるのか？</small></h2>
+    <p>2026年12月2日公開、約1時間。1か月のAI稼働ログから始まり、6層のエージェント体制、実践5ステップ、Claude Code×Codex連携、Mac mini常駐、スマホ・Stream Deckからの依頼管理まで、実環境をすべて見せる動画。明日から1ステップずつ真似できます。</p>
+    <a class="btn" href="https://www.youtube.com/watch?v=J0e2nsjMtII">▶ YouTubeで視聴する</a>
+    <a class="btn sub" href="https://www.youtube.com/@iketomo-ch">いけともch</a>
+    <div class="links">
+      <a href="https://www.youtube.com/watch?v=J0e2nsjMtII">youtube.com/watch?v=J0e2nsjMtII</a>
+      <a href="https://luma.com/iketomo261212">12/12 AIエージェント連携ハンズオン</a>
+      <a href="https://handson.workstyle-evolution.co.jp/">いけともハンズオン・アーカイブ</a>
+    </div>
+    <p class="note">※ 本ページは動画説明欄・公開されている講座情報に基づく要約です。ツールの名前・機能は紹介時点の情報です。</p>
+  </div>
+
+</div>
+</div>
+</body>
+</html>

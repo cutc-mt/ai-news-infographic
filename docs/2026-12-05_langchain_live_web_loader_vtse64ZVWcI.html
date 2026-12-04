@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>【LangChain×Live Web】1つのDocument LoaderでAIエージェントを生きたWebに接続 インフォグラフィック</title>
+<link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#1A0F14;
+    --panel:#24141B;
+    --panel2:#301B24;
+    --line:#572A3A;
+    --ink:#F9EDF1;
+    --sub:#C7A3AF;
+    --main:#FF9E7A;
+    --main-deep:#FFC0A3;
+    --main-soft:rgba(255,158,122,.12);
+    --accent:#F4D35E;
+    --accent-soft:rgba(244,211,94,.10);
+    --cool:#8FB8FF;
+    --cool-soft:rgba(143,184,255,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;line-height:1.8}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+  header.hero{background:linear-gradient(150deg,#1A0F14 0%,#3D1D2B 55%,#8A3B4F 100%);border:1px solid var(--line);border-radius:20px;padding:36px 28px;margin-bottom:28px;position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;right:-70px;top:-70px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(255,158,122,.22),transparent 70%)}
+  .hero .tag{display:inline-block;background:var(--main-soft);color:var(--main);border:1px solid rgba(255,158,122,.45);font-size:12px;font-weight:700;letter-spacing:.12em;padding:4px 14px;border-radius:999px;margin-bottom:14px}
+  .hero h1{font-size:clamp(20px,3.4vw,30px);line-height:1.45;margin-bottom:12px}
+  .hero h1 .hl{color:var(--main)}
+  .hero h1 .hl2{color:var(--accent)}
+  .hero p{color:var(--sub);font-size:14px;max-width:840px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub)}
+  .hero .meta span{background:rgba(255,255,255,.07);border:1px solid var(--line);padding:3px 12px;border-radius:999px}
+  .hero .meta a{color:var(--main-deep);text-decoration:none}
+  .leadbox{margin-top:20px;background:var(--main-soft);border:1px solid rgba(255,158,122,.4);border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+  .leadbox .icon{flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--main);color:#1A0F14;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+  .leadbox .bubble{font-size:13.5px;color:var(--main-deep);font-family:'Yomogi',cursive;line-height:1.9}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 18px;position:relative;box-shadow:0 2px 8px rgba(26,10,14,.6)}
+  .card.full{grid-column:1/-1}
+  .card h2{font-size:16.5px;margin-bottom:4px;line-height:1.5;color:var(--main-deep)}
+  .card h2 small{display:block;font-size:11.5px;color:var(--sub);font-weight:600;letter-spacing:.04em;margin-top:2px}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:2px 10px;border-radius:999px;margin-bottom:8px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(244,211,94,.35)}
+  .badge.cy{background:var(--main-soft);color:var(--main);border-color:rgba(255,158,122,.4)}
+  .badge.cool{background:var(--cool-soft);color:var(--cool);border-color:rgba(143,184,255,.35)}
+  .card p{font-size:13.5px;color:var(--ink);margin-top:8px}
+  .card ul{margin:8px 0 0 1.2em;font-size:13px;color:var(--ink)}
+  .card li{margin-bottom:4px}
+  .card .say{margin-top:12px;background:var(--accent-soft);border:1px solid rgba(244,211,94,.3);border-radius:12px;padding:10px 12px;position:relative}
+  .card .say::before{content:"";position:absolute;left:18px;top:-7px;width:14px;height:14px;background:var(--panel);border-left:1px solid rgba(244,211,94,.3);border-top:1px solid rgba(244,211,94,.3);transform:rotate(45deg)}
+  .card .say .name{font-size:10.5px;color:var(--accent);font-weight:700;letter-spacing:.06em}
+  .card .say .txt{font-family:'Yomogi',cursive;font-size:13px;color:var(--ink);line-height:1.9}
+  .kpi{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .kpi div{flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
+  .kpi .num{font-size:22px;font-weight:800;color:var(--main)}
+  .kpi .num.silver{color:var(--accent)}
+  .kpi .lbl{font-size:11px;color:var(--sub)}
+  .arrow-flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12.5px}
+  .arrow-flow span{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--ink)}
+  .arrow-flow .ar{color:var(--accent);font-weight:800}
+  .note{margin-top:8px;font-size:11.5px;color:var(--sub)}
+  .card .watch{display:inline-block;margin-top:12px;font-size:11.5px;font-weight:700;color:var(--main);text-decoration:none;border:1px solid rgba(255,158,122,.45);background:var(--main-soft);border-radius:999px;padding:4px 14px}
+  .card .watch:hover{background:rgba(255,158,122,.22)}
+  .card.full.watchcard{background:linear-gradient(140deg,#24141B 0%,#8A3B4F 100%);text-align:center}
+  .card.full.watchcard .btn{display:inline-block;margin-top:12px;background:var(--main);color:#1A0F14;font-weight:800;font-size:15px;text-decoration:none;border-radius:14px;padding:12px 28px}
+  .card.full.watchcard .btn.sub{background:var(--panel2);color:var(--main-deep);border:1px solid rgba(255,158,122,.45);font-weight:700;font-size:13px;margin-left:8px}
+  .card.full.watchcard .links{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .card.full.watchcard .links a{font-size:11.5px;color:var(--accent);text-decoration:none;background:var(--accent-soft);border:1px solid rgba(244,211,94,.35);border-radius:999px;padding:4px 14px}
+  .topic-list{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .topic-list div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .topic-list .t{font-size:13px;font-weight:700;color:var(--main-deep)}
+  .topic-list .m{font-size:11px;color:var(--sub)}
+  .tagcloud{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .tagcloud span{font-size:11px;color:var(--sub);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}.leadbox{flex-direction:column}.topic-list{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="tag">AIエージェント×Webデータ 2026.12.04 公開｜Daniel | Tech &amp; Data × LangChain</span>
+  <h1>1つの<span class="hl">Document Loader</span>でLangChainを<span class="hl2">生きたWeb（Live Web）</span>に接続した——インストールからRAGパイプラインまでフル実演</h1>
+  <p>Daniel | Tech &amp; Dataによる実践解説動画。LLMエージェントとRAGを悩ませる「古いデータ」と「ブロックされるリクエスト」という2大問題に対して、Web Data APIを1つのパッケージ・1つのAPIキーで繋ぐLangChain統合が答える構成です。プロキシもJavaScriptレンダリングもCAPTCHA対応もすべてサービス側が処理し、エージェントは読み込んだばかりの生のコンテンツで質問に答えます。保存データもカスタムスクレイパーも不要で、無料プラン（月10,000リクエストまで）で動くセットアップを構築し、同じライブ結果をRAGパイプラインに流すまでを実演します。公開ページでの動作と、スクレイピング前にサイトのルールを確認すべき理由にも触れます（本まとめは技術内容のみを扱います）。</p>
+  <div class="meta">
+    <span>📺 チャンネル：<a href="https://www.youtube.com/@daniel-dann">Daniel | Tech &amp; Data</a></span>
+    <span>🔗 <a href="https://www.youtube.com/watch?v=vtse64ZVWcI">youtube.com/watch?v=vtse64ZVWcI</a></span>
+    <span>📅 2026年12月4日 公開</span>
+    <span>🧩 登場技術：LangChain / Web Data API / RAG</span>
+  </div>
+  <div class="leadbox">
+    <div class="icon">🕸️</div>
+    <div class="bubble">エージェントが賢くても、見るデータが古ければ答えも古い——まずはそこから直すんだ。①古いデータ・ブロックの2大問題、②1ローダー1キーの解決策、③セットアップから構築、④ダッシュボードで見えた裏側、⑤RAGへの接続——を18枚のカードにしていくよ。</div>
+  </div>
+</header>
+
+<div class="grid">
+
+  <div class="card full">
+    <span class="badge cy">SUMMARY</span>
+    <h2>この動画のまとめ<small>Daniel | Tech &amp; Data × LangChain × Live Web × RAG</small></h2>
+    <p>この動画は、LangChainのエージェントとRAGパイプラインを「生きたWeb」に接続する方法の完全ウォークスルーです。Web Data APIを1つのパッケージと1つのAPIキーで組み込み、素のリクエストでは拒否されがちなページのブロックやCAPTCHAを回避。プロキシ・JSレンダリング・リトライはサービス側が請け負うため、自前のスクレイパーもプロキシ設定も不要です。保存データではなく読み込み時点のライブコンテンツで質問に答えるセットアップをインストールから構築し、同じ結果をそのままRAGパイプラインに投入。無料プランの月10,000リクエスト枠内で全体が動作します。</p>
+    <div class="kpi">
+      <div><div class="num">1Loader</div><div class="lbl">パッケージ1つで接続</div></div>
+      <div><div class="num silver">1Key</div><div class="lbl">APIキー1つで完結</div></div>
+      <div><div class="num">月10,000</div><div class="lbl">無料プランの上限枠</div></div>
+      <div><div class="num">RAG接続</div><div class="lbl">ライブ結果をそのまま投入</div></div>
+      <div><div class="num">18</div><div class="lbl">このインフォのカード数</div></div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画を見る（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">PROBLEM 01</span>
+    <h2>問題①：古いデータ（Stale Data）<small>見るデータが古いと答えも古くなる</small></h2>
+    <p>最初に提示されるのは、LLMとエージェントを悩ませる「鮮度」の問題です。モデルの学習データには期限があり、現実のWebは毎日変わります。信頼できる実時間データを取り込む手段がないと、LLMやエージェントは古いコンテンツで動かざるを得ず、結果は「見当違いの回答・低い精度・貧弱なUX」につながります。「最新の安定版は何か」「今日の価格はいくらか」という类の質問に、保存済みの古いデータでは正しく答えられません。動画の出発点はこの当たり前だが放置されがちなギャップです。</p>
+    <ul>
+      <li>モデルの学習データには鮮度の期限がある</li>
+      <li>実時間データなし＝古い回答・低精度・UX低下</li>
+      <li>価格・バージョン等の「今」を問う質問に弱い</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">PROBLEM 02</span>
+    <h2>問題②：ブロックされるリクエスト<small>CAPTCHA・IPブロック・bot検出の壁</small></h2>
+    <p>もう1つの壁はアクセス側です。Webは進化し続け、HTML構造は変わり、JavaScriptで動的に組み立てられ、bot検出が仕掛けられています。自作スクレイパーは週単位で壊れ、開発速度を殺します。さらにCAPTCHA・IPブロック・ジオ制限があり、単純なリクエストですらデバッグの泥沼に変わります。素のHTTPリクエストではJavaScriptレンダリング後のコンテンツが取れないため、インデックスしても埋め込みには何の役にも立たない空のページが入る——この二重苦（取れない・古い）が解決すべき課題として設定されます。</p>
+    <div class="kpi">
+      <div><div class="num">週次破損</div><div class="lbl">自作スクレイパーの宿命</div></div>
+      <div><div class="num silver">CAPTCHA</div><div class="lbl">bot検出の第一の壁</div></div>
+      <div><div class="num">JS必須</div><div class="lbl">素のリクエストでは不完全</div></div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">SOLUTION 01</span>
+    <h2>解決策：1つのパッケージ・1つのAPIキー<small>LangChainエージェントを生きたWebへ</small></h2>
+    <p>この2つの問題に対する動画の答えがWeb Data APIのLangChain統合です。単一のパッケージと1つのAPIキーでLangChainエージェントが生きたWebに接続でき、通常なら素のリクエストを拒否するページのブロックやCAPTCHAを回避できます。パッケージにはスクレイピング・Web検索・サイトマッピング・クロールをエージェントツールとして呼べる部品と、RAG向けのDocument Loaderが入っています。自前のスクレイパーもプロキシ管理も不要——「繋ぐだけで良い」ことを実演するのがこの動画の核です。</p>
+    <div class="arrow-flow">
+      <span>pip install</span><span class="ar">→</span>
+      <span>APIキー1つ設定</span><span class="ar">→</span>
+      <span>エージェントが生きたWebへ</span>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">SOLUTION 02</span>
+    <h2>裏側で何が起きているか<small>プロキシ回転・JSレンダリング・CAPTCHA対応</small></h2>
+    <p>コード側がシンプルなのは、重い仕事をサービス側が全部請け負っているからです。プロキシ回転・JavaScriptレンダリング・CAPTCHA回避・リトライがインフラ側で処理され、呼び出し側にはクリーンなMarkdown（または構造化JSON）が返ります。HTMLではなくLLMが読みやすいMarkdown形式がデフォルトで整っている点が、AI用途に目的設計されている証拠です。開発者は「データを取得する」ことだけに集中でき、壊れたスクレイパーの保守から解放されます。99.99%の成功率を謳うインフラが、裏側の不確実性を吸収します。</p>
+    <ul>
+      <li>プロキシ回転とレンダリングは自動処理</li>
+      <li>LLM読みやすいMarkdownで結果が返る</li>
+      <li>壊れたスクレイパーの保守から解放</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">SETUP 01</span>
+    <h2>セットアップ：インストールと認証情報<small>インストール→キー取得→環境変数の3ステップ</small></h2>
+    <p>セットアップは動画の章立て通り「Install and Credentials」です。パッケージをインストールし、ダッシュボードからWeb Data APIのAPIキーを取得、環境変数に設定すれば準備完了。古いプランでは生成されたユーザー名とパスワード（Basic認証）も使えますが、APIキー方式が推奨です。Python版は `langchain-decodo` パッケージとして提供され、設定なしでツールを構築すると「APIキーか認証情報が必要」というエラーが出る——動作確認も兼ねて先に通しておくのが定石と紹介されます。</p>
+    <div class="arrow-flow">
+      <span>パッケージ導入</span><span class="ar">→</span>
+      <span>ダッシュボードでキー取得</span><span class="ar">→</span>
+      <span>環境変数に設定</span>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">SETUP 02</span>
+    <h2>エージェント構築——ツールを渡して組む<small>LLM＋Webツールで「考えて行動する」ループ</small></h2>
+    <p>章「Building the Agent」では、エージェントの組み立てに入ります。LLMを推論エンジンとし、Webスクレイピング／検索系のツールを渡して構成すると、エージェントはReActパターン（推論→行動→観察のループ）でタスクを分解し、必要なページを自ら取得して回答を組み立てます。ツールには名前と説明文を明確に付けるのがコツ——LLMはこの説明を読んで「どのツールを・いつ使うか」を判断するため、事実上のプロンプトプログラミングになります。スクレイピング設定や出力形式を工具側に押し込むほどエージェント側はシンプルになります。</p>
+    <div class="say">
+      <div class="name">MEMO</div>
+      <div class="txt">エージェントはLLMそのものじゃなく「LLMを頭にした道具の束」なんだ。道具の説明文が上手いほど頭の使い方が賢くなる——プロンプトは手続きではなく設計書として書くのがコツだよ。</div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">SETUP 03</span>
+    <h2>動作確認——保存データなしで答える<small>読み込み時点のコンテンツで回答</small></h2>
+    <p>構築したエージェントに実際に質問を投げるのが最初の成果地点です。ポイントは「保存済みのデータもカスタムスクレイパーも使っていない」こと。エージェントが必要なページをライブで読み、その時点のコンテンツに基づいて回答を組み立てます。最新バージョンや現在の掲載内容のように「今」を問う質問に対し、事前収集したスナップショットではなく読み込み直後の情報で答える——冒頭で設定した「古いデータ問題」がここで解決された形になります。手順を追えば再現できる構成になっているのが実演の説得力です。</p>
+    <ul>
+      <li>保存データ・カスタムスクレイパー一切なし</li>
+      <li>読み込んだ瞬間のコンテンツで回答生成</li>
+      <li>「今」を問う質問にそのまま答えられる</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge cool">DASHBOARD 01</span>
+    <h2>ダッシュボード・モーメント<small>1回のリクエストの裏側で何が起きたか</small></h2>
+    <p>動画の中盤、ダッシュボードを開いて「What Happened Behind the Request」を確認する場面が見どころの1つです。コード側では1行に見えたローダー呼び出しの裏で、レンダリング・ブロック回避・リトライなどの処理がサービス側で実行された記録が可視化されます。 何が・どれだけ・どんな成否で走ったかを目で確認できるため、「シンプルな呼び出し」が実は堅牢な基盤の上に乗っていることを納得を持って理解できます。ブラックボックス化しがちな外部APIを、透過的に確認する良い習慣としても示されています。</p>
+    <div class="kpi">
+      <div><div class="num">可視化</div><div class="lbl">リクエスト処理の記録</div></div>
+      <div><div class="num silver">透過性</div><div class="lbl">ブラックボックスを開けて確認</div></div>
+      <div><div class="num">検証</div><div class="lbl">簡単な呼び出しの信頼根拠</div></div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge cool">RAG 01</span>
+    <h2>ライブページからRAGパイプラインへ<small>同じローダーが検索基盤に早替わり</small></h2>
+    <p>後半は章「From Live Page to RAG Pipeline」。ここからがこの統合の真価で、スクレイピング用の呼び出しとRAG用の部品が同じAPIキー・同じ枠で使い回せます。ローダーはURLのリストを渡すとLangChainのDocumentオブジェクトとして取得でき、各Documentには本文（page_content）に加え、出所URLとHTTPステータスがメタデータとして付いてきます。取得したドキュメントをチャンキングしてベクトル化・保存すれば、ライブなWebを情報源とするRAGの質問応答が組み上がります。「収集」と「検索」が別々の技術スタックにならない点が設計上の大きな利点です。</p>
+    <div class="arrow-flow">
+      <span>URLリストを渡す</span><span class="ar">→</span>
+      <span>Document objects取得</span><span class="ar">→</span>
+      <span>チャンキング＋埋め込み</span><span class="ar">→</span>
+      <span>RAGで質問応答</span>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge cool">RAG 02</span>
+    <h2>Document Loaderの身軽さ<small>認証も出所追跡も標準で装備</small></h2>
+    <p>Python版のDocument Loaderは、認証をAPIキーの環境変数から読み、ローダーにURLリストと認証モードを渡すだけで動作します。返ってきた各Documentには、page_content（読み取った本文）に加えて、metadataのurl（出所）・source（LangChain慣行の別名）・status_code（対象サイトのHTTPステータス）が付与されます。出所と取得成否が自動で追跡されるため、「根拠の示せない回答」を防ぐRAG設計の土台が最初から揃っています。TypeScript版も別パッケージで提供され、どちらも同じWeb Data APIを下流にもつ構成です。</p>
+    <ul>
+      <li>環境変数のキーを読み込みURLリストを処理</li>
+      <li>出所URLとHTTPステータスを自動付与</li>
+      <li>Python／TypeScriptの両エディションが提供</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">RAG 03</span>
+    <h2>RAG品質を支える下流の性質<small>JavaScript必須のページでも埋め込みが成立</small></h2>
+    <p>RAGの精度はインデックスするコンテンツの質でほぼ決まります。この統合が返すのはJavaScriptレンダリング後のクリーンなMarkdownなので、動的ページでも「中身の空っぽなHTML」ではなく意味のある本文が入ります。埋め込みが実際の内容を捉え、検索ヒットの質が底上げされる——これが「素のリクエストで取得したHTMLをそのままindexする」方法との決定的な差です。出所メタデータのおかげで引用付き回答も組みやすく、エージェント用途とRAG用途で同じデータ取得経路を共有できる運用上の統一感も強みです。</p>
+    <div class="say">
+      <div class="name">CHECK</div>
+      <div class="txt">RAGの失敗の多くはモデルじゃなく「インデックスの中身」にあるんだ。空のHTMLを埋め込んでも何も検索に掛からない——クリーンなMarkdownが入るだけで検索の質が変わるよ。</div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">FREE 01</span>
+    <h2>コスト面——無料プランの月10,000リクエスト枠<small>検証から小規模運用まで無償で回る</small></h2>
+    <p>動画の実演は無料プランの範囲内で完結しています。月あたり最大10,000リクエストまで使えるため、セットアップの検証・プロトタイピング・小規模な個人ユースなら支出ゼロで回せます。JavaScriptレンダリングや複数の出力形式など、プラン横断で使える機能が揃っており、必要になったら段階的に枠を増やすという育て方が可能です。「趣味で動かしてみる」から「プロダクトの情報源」への移行コストが低いのは、採用の敷居を大きく下げる要素です。</p>
+    <div class="kpi">
+      <div><div class="num">10,000/月</div><div class="lbl">無料プランのリクエスト枠</div></div>
+      <div><div class="num silver">¥0</div><div class="lbl">検証・小規模利用は無償</div></div>
+      <div><div class="num">段階的</div><div class="lbl">必要に応じて拡張</div></div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">ETHICS 01</span>
+    <h2>公開ページとルール確認——大切な注意点<small>スクレイピング前にサイトの規約を確認</small></h2>
+    <p>動画が明示するのが対象とマナーの範囲です。この仕組みが扱うのは公開ページ（public pages）であり、ログインの背後にある私的なデータを無理やり取る道具ではありません。そして重要なのは、スクレイピングの前にサイトのルール（利用規約やrobots.txt等）を確認すべきという指針です。回避技術があるからといって、サイト側が望まない取り方をして良いわけではない——技術的可能性と守るべきルールを分けて語るこの姿勢は、Webデータを扱う全ての開発者に当てはまる原則です。</p>
+    <ul>
+      <li>対象は公開ページ（public pages）に限る</li>
+      <li>取得前にサイトのルール・規約を確認</li>
+      <li>可能であることと許されることは別物</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">ARCH 01</span>
+    <h2>ツール群の全体像——ローダーだけじゃない<small>検索・マッピング・クロールまで一式</small></h2>
+    <p>エコシステムを俯瞰すると、Document Loaderのほかにエージェントツール一式が揃っています。スクレイピング（URL→Markdown）、Web検索、サイトマッピング（サイト内URLの一覧、最大500件）、クロール（ページ群の巡回取得、最大100件）を個別のツールとして渡せます。エージェントに「まず検索して、絞った候補をマッピングして、要りそうなページだけ読む」という段取りを自然言語で実行させられるのがツール群の利点です。収集→絞り込み→取得→RAG投入までを1つのAPIキーで貫通できます。</p>
+    <div class="topic-list">
+      <div><div class="t">Scrape</div><div class="m">URLをMarkdownで取得</div></div>
+      <div><div class="t">Search</div><div class="m">Web検索の構造化結果</div></div>
+      <div><div class="t">Map</div><div class="m">サイト内URL一覧（最大500）</div></div>
+      <div><div class="t">Crawl</div><div class="m">ページ群の巡回取得（最大100）</div></div>
+      <div><div class="t">Loader</div><div class="m">RAG向けDocument生成</div></div>
+      <div><div class="t">共通</div><div class="m">APIキー1つで全部利用</div></div>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">LESSON 01</span>
+    <h2>まとめ｜インストールからRAGまで、全部動いた<small>最小の部品で生きたWebを繋ぐ</small></h2>
+    <p>結論として、動画は「セットアップ→エージェント構築→背後の確認→RAG投入」までを1本につなげて見せてくれました。パッケージを入れてキーを設定すれば、あとはDocument LoaderとツールをLangChainの流儀で組み合わせるだけで、保存データなし・カスタムスクレイパーなしのライブ回答と、そのままRAGに流れる検索基盤が手に入ります。無料プランで動くため試す敷居も低く、公開ページのルールを確認する姿勢とセットで導入すれば、Webを情報源とするAIアプリの骨格が最短で組み上がります。</p>
+    <div class="arrow-flow">
+      <span>インストール</span><span class="ar">→</span>
+      <span>ライブ回答するエージェント</span><span class="ar">→</span>
+      <span>同じ結果をRAGへ</span>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card full">
+    <span class="badge cy">KEYWORDS</span>
+    <h2>この動画のキーワード<small>動画の論点を一言ずつに</small></h2>
+    <p>LangChainとDocument Loaderという道具、エージェント・RAGという適用先、生きたWeb・ライブデータという価値、そしてWeb Data API・CAPTCHA回避・JavaScriptレンダリングという技術要素まで、この実践の全体像が一望できます。</p>
+    <div class="tagcloud">
+      <span>#LangChain</span><span>#DocumentLoader</span><span>#RAG</span><span>#AIエージェント</span><span>#ライブデータ</span><span>#Webスクレイピング</span><span>#WebDataAPI</span><span>#CAPTCHA回避</span><span>#JavaScriptレンダリング</span><span>#プロキシ回転</span><span>#Markdown</span><span>#ReAct</span><span>#無料プラン</span><span>#DanielTechData</span>
+    </div>
+    <a class="watch" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ 動画（watch?v=vtse64ZVWcI）</a>
+  </div>
+
+  <div class="card full watchcard">
+    <span class="badge cy">WATCH</span>
+    <h2>動画で詳しくチェック<small>Daniel | Tech &amp; Data｜2026年12月4日公開</small></h2>
+    <p>このインフォグラフィックは動画のタイトル・説明欄・公開ドキュメントの技術内容に基づいて作成した非公式のまとめです（紹介されているアフィリエイトリンクや割引コードは対象外）。実際のコード、ダッシュボードの様子、RAGパイプラインの実行結果——ぜひ本編動画で確認してください。</p>
+    <div>
+      <a class="btn" href="https://www.youtube.com/watch?v=vtse64ZVWcI">▶ YouTubeで視聴する</a>
+      <a class="btn sub" href="https://www.youtube.com/@daniel-dann">Daniel | Tech &amp; Data</a>
+    </div>
+    <div class="links">
+      <a href="https://www.youtube.com/watch?v=vtse64ZVWcI">動画：youtube.com/watch?v=vtse64ZVWcI</a>
+      <a href="https://www.youtube.com/@daniel-dann">Daniel | Tech &amp; Data</a>
+      <a href="https://decodo.com/integrations/langchain">LangChain Integration</a>
+    </div>
+  </div>
+
+</div>
+
+<footer style="text-align:center;color:var(--sub);font-size:11.5px;margin-top:24px;line-height:1.9">
+  本インフォグラフィックはDaniel | Tech &amp; Data「I Connected LangChain to the Live Web with One Document Loader」の動画情報（タイトル・概要欄）および公開ドキュメントに基づき作成した非公式のまとめです。<br>
+  内容の正確な詳細は動画本編および公式ドキュメントをご確認ください。｜ AI News Infographic
+</footer>
+
+</div>
+</body>
+</html>

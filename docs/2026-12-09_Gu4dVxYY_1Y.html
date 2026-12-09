@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文字起こしAIは声をどう文字にしている？Whisperの中の仕組み ｜ ずんめたラボ インフォグラフィック</title>
+<style>
+  :root{
+    --bg:#150D2E;
+    --panel:#1F163F;
+    --panel2:#2A1E52;
+    --line:#463676;
+    --ink:#F2EDFB;
+    --sub:#C3B8E0;
+    --main:#A5B4FC;
+    --main-deep:#C7D2FE;
+    --main-soft:rgba(165,180,252,.12);
+    --accent:#67E8F9;
+    --accent-soft:rgba(103,232,249,.11);
+    --warm:#F0ABFC;
+    --warm-soft:rgba(240,171,252,.11);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;line-height:1.8}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+  header.hero{background:linear-gradient(150deg,#0E0820 0%,#1F163F 55%,#3B2A6B 100%);border:1px solid var(--line);border-radius:20px;padding:36px 28px;margin-bottom:28px;position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;right:-70px;top:-70px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(103,232,249,.16),transparent 70%)}
+  .hero .tag{display:inline-block;background:var(--main-soft);color:var(--main);border:1px solid rgba(165,180,252,.45);font-size:12px;font-weight:700;letter-spacing:.12em;padding:4px 14px;border-radius:999px;margin-bottom:14px}
+  .hero h1{font-size:clamp(20px,3.4vw,30px);line-height:1.45;margin-bottom:12px}
+  .hero h1 .hl{color:var(--accent)}
+  .hero p{color:var(--sub);font-size:14px;max-width:840px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub)}
+  .hero .meta span{background:rgba(255,255,255,.07);border:1px solid var(--line);padding:3px 12px;border-radius:999px}
+  .hero .meta a{color:var(--main-deep);text-decoration:none}
+  .leadbox{margin-top:20px;background:var(--accent-soft);border:1px solid rgba(103,232,249,.32);border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+  .leadbox .icon{flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--accent);color:#150D2E;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+  .leadbox .bubble{font-size:13.5px;color:var(--ink);line-height:1.9}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 18px;position:relative;box-shadow:0 2px 8px rgba(14,8,32,.6)}
+  .card.full{grid-column:1/-1}
+  .card h2{font-size:16.5px;margin-bottom:4px;line-height:1.5;color:var(--main-deep)}
+  .card h2 small{display:block;font-size:11.5px;color:var(--sub);font-weight:600;letter-spacing:.04em;margin-top:2px}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:2px 10px;border-radius:999px;margin-bottom:8px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(103,232,249,.32)}
+  .badge.cy{background:var(--main-soft);color:var(--main);border-color:rgba(165,180,252,.4)}
+  .badge.warm{background:var(--warm-soft);color:var(--warm);border-color:rgba(240,171,252,.4)}
+  .card p{font-size:13.5px;color:var(--ink);margin-top:8px}
+  .card ul{margin:8px 0 0 1.2em;font-size:13px;color:var(--ink)}
+  .card li{margin-bottom:4px}
+  .kpi{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .kpi div{flex:1 1 120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
+  .kpi .num{font-size:20px;font-weight:800;color:var(--accent)}
+  .kpi .lbl{font-size:11px;color:var(--sub)}
+  .arrow-flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12.5px}
+  .arrow-flow span{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--ink)}
+  .arrow-flow .ar{color:var(--accent);font-weight:800}
+  .note{margin-top:8px;font-size:11.5px;color:var(--sub)}
+  .card .watch{display:inline-block;margin-top:12px;font-size:11.5px;font-weight:700;color:var(--main);text-decoration:none;border:1px solid rgba(165,180,252,.45);background:var(--main-soft);border-radius:999px;padding:4px 14px}
+  .card .watch:hover{background:rgba(165,180,252,.22)}
+  .card.full.watchcard{background:linear-gradient(140deg,#1F163F 0%,#3B2A6B 100%);text-align:center}
+  .card.full.watchcard .btn{display:inline-block;margin-top:12px;background:var(--accent);color:#150D2E;font-weight:800;font-size:15px;text-decoration:none;border-radius:14px;padding:12px 28px}
+  .card.full.watchcard .btn.sub{background:var(--panel2);color:var(--main-deep);border:1px solid rgba(165,180,252,.45);font-weight:700;font-size:13px;margin-left:8px}
+  .card.full.watchcard .links{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .card.full.watchcard .links a{font-size:11.5px;color:var(--warm);text-decoration:none;background:var(--warm-soft);border:1px solid rgba(240,171,252,.4);border-radius:999px;padding:4px 14px}
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .vs div{border-radius:12px;padding:10px 12px;font-size:12.5px;border:1px solid var(--line)}
+  .vs .nb{background:var(--main-soft);border-color:rgba(165,180,252,.4)}
+  .vs .gi{background:var(--warm-soft);border-color:rgba(240,171,252,.4)}
+  .vs b{display:block;font-size:13px;margin-bottom:2px}
+  .vs .nb b{color:var(--main-deep)}
+  .vs .gi b{color:var(--warm)}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}.leadbox{flex-direction:column}.vs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="tag">ずんめたラボ（2026.12.09時点・約9分）</span>
+  <h1>文字起こしAIは声をどう文字にしている？<span class="hl">Whisperの中の仕組み</span>｜今知っておきたいAI</h1>
+  <p>音声入力や会議の文字起こしで、声を文字にするAI。中で何をしているのかを、仕組みが論文で公開されているOpenAIのWhisperを例に、声が入ってから文字が出るまで順に見ていきます。声は「スペクトログラム」という画像に変換され、読む係（エンコーダ）と書く係（デコーダ）が分担して文字を組み立てます。名前を間違える理由（68万時間の学習データとハルシネーション）や、実務で使うときのコツまで、初学者にも分かるように解説する約9分の動画です。</p>
+  <div class="meta">
+    <span>📺 チャンネル：<a href="https://www.youtube.com/@zunmeta_lab_ch">ずんめたラボ</a></span>
+    <span>🔗 <a href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">youtube.com/watch?v=Gu4dVxYY_1Y</a></span>
+    <span>📅 2026年12月9日公開</span>
+  </div>
+  <div class="leadbox">
+    <div class="icon">▶</div>
+    <div class="bubble">「今日のテーマは、文字起こしAIは声をどう文字にしている？というお話です。仕組みが論文で公開されているOpenAIのWhisperを例に、声が入ってから文字が出るまで、順に見ていきます。なんで名前を間違えたりするのか、その理由と使うときのコツもお伝えしますね。この動画はAIの相棒ゆいと作っています。」</div>
+  </div>
+</header>
+
+<div class="grid">
+
+  <div class="card full">
+    <span class="badge cy">SUMMARY</span>
+    <h2>この動画のまとめ<small>声→文字の5ステップと間違いの理由</small></h2>
+    <p>Whisperの中では、声は「声→スペクトログラム→読む係（エンコーダ）→書く係（デコーダ）→文字」の5つの場所を通ります。声はまず、時間・音の高さ・音の強さを1枚にまとめた画像（スペクトログラム）になり、Whisperは音を1秒に1万6000回の数の列にそろえてから使います。読む係が画像を読んで「ここはどんな音か」のメモにし、書く係がそのメモを見ながらトークンを1つずつ書いていきます。間違いが起きるのは、学習データ（68万時間）に出てこなかった名前を「いちばんありそうな文」に寄せてしまうため。動画は6章構成で、全体の流れ・スペクトログラム・画像を読む・文章を書く・なんで間違える？・どんな文字起こしAIを扱います。</p>
+    <div class="kpi">
+      <div><div class="num">5</div><div class="lbl">声が通る場所の数</div></div>
+      <div><div class="num">68万</div><div class="lbl">学習音声の時間（時間）</div></div>
+      <div><div class="num">16000</div><div class="lbl">1秒あたりのサンプリング回数</div></div>
+      <div><div class="num">6</div><div class="lbl">章構成</div></div>
+      <div><div class="num">18</div><div class="lbl">このインフォのカード数</div></div>
+    </div>
+    <p class="note">※本インフォグラフィックは動画の概要欄（目次・章立て・参考リンクを含む）に基づいて作成しています。</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">▶ 動画を見る（watch?v=Gu4dVxYY_1Y）</a>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">OVERVIEW</span>
+    <h2>動画の基本情報<small>「今知っておきたいAI」シリーズ</small></h2>
+    <p>ずんめたラボの「今知っておきたいAI」シリーズの一本。音声入力や会議の文字起こしで日常的に使っている「声を文字にするAI」の中身を、仕組みが論文で公開されているOpenAIのWhisperを例に解説します。AIの相棒「ゆい」と一緒に制作されており、リスナーの「めたん」やVOICEVOX関連のタグからも分かる通り、初心者にも寄り添う丁寧な語り口が特徴です。</p>
+    <ul>
+      <li>題材：OpenAIのオープンな音声認識モデルWhisper</li>
+      <li>構成：1章〜6章＋まとめの約9分</li>
+      <li>参考：Whisper論文（arXiv）・Hugging Face講座</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">▶ 動画ページへ</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">01</span>
+    <h2>1章：全体の流れ<small>声から文字までの5つの場所</small></h2>
+    <p>Whisperの中で、声は「声 → スペクトログラム → 読む係（エンコーダ）→ 書く係（デコーダ）→ 文字」の5つの場所を通ります。音声をそのまま文字に変えるのではなく、途中で一度「画像」に変換する点がポイント。この全体像を押さえておくと、後の各章の説明や間違いが起きる理由がすっと理解できます。</p>
+    <div class="arrow-flow">
+      <span>声</span><span class="ar">→</span><span>スペクトログラム</span><span class="ar">→</span><span>読む係</span><span class="ar">→</span><span>書く係</span><span class="ar">→</span><span>文字</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">02</span>
+    <h2>2章：スペクトログラム<small>音の高さ・強さ・時間を1枚の画像に</small></h2>
+    <p>2章では、声がどうやって画像になるのかを見ます。スペクトログラムとは、横軸に時間・縦軸に音の高さ（周波数）・色や濃さで音の強さを表した1枚の画像。声の「うねり」や「高低」が視覚的な模様として現れるため、画像を得意とするAIの技術をそのまま音声に活かせるのがこの方式の利点です。</p>
+    <ul>
+      <li>横軸：時間（経過）</li>
+      <li>縦軸：音の高さ（周波数）</li>
+      <li>濃淡：音の強さ</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">03</span>
+    <h2>音はまず数の列にそろえられる<small>1秒に1万6000回</small></h2>
+    <p>コンピュータは音を連続的な波ではなく、細かい数の列（数値の並び）として扱います。Whisperでは音を1秒に1万6000回サンプリングして列にそろえてから使います。マイクで拾った波を一定間隔で測って数値化し、そろえた列からスペクトログラム画像を作る——というのが、声が画像になる前段階の流れです。</p>
+    <div class="kpi">
+      <div><div class="num">16,000</div><div class="lbl">1秒あたりの測定回数（Hz）</div></div>
+      <div><div class="num">数の列</div><div class="lbl">コンピュータが扱う音の形</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">04</span>
+    <h2>なぜ「画像」に変えるのか<small>音の得意・不得意と画像の得意</small></h2>
+    <p>音声を直接読むより、一度画像にした方が扱いやすい理由を解説します。時間・高さ・強さを1枚にまとめたスペクトログラムは、画像認識で培われた技術（パターンの読み取り）をそのまま適用できる形。話し言葉の速さや高さの変化、無音の間などが画像上の模様の違いとして現れるため、「どこに何があるかを読む」問題に置き換えられます。</p>
+    <div class="vs">
+      <div class="nb"><b>音のまま</b>連続的な波は扱いにくく、ノイズの影響も受けやすい</div>
+      <div class="gi"><b>画像にすると</b>模様として特徴を読み取れる。画像読み取り技術を転用可能</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">05</span>
+    <h2>3章：画像を読む（エンコーダ）<small>「ここはどんな音か」のメモを作る</small></h2>
+    <p>3章は「読む係」エンコーダの仕事です。エンコーダはスペクトログラムの画像を部分ごとに読み、高くて強い音がどの時間帯にあるか、音の切れ目がどこかといった「ここはどんな音か」のメモ（内部表現）に変換します。人間が聞き取るときに無意識にやっている「音の特徴をつかむ」作業を、画像の模様から機械的に抽出するイメージです。</p>
+    <ul>
+      <li>入力：スペクトログラムの画像</li>
+      <li>出力：音の特徴をとったメモ（内部表現）</li>
+      <li>音の切れ目・高低・強弱のパターンを抽出</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">06</span>
+    <h2>4章：文章を書く（デコーダ）<small>トークンを1つずつ書き足す</small></h2>
+    <p>4章は「書く係」デコーダの仕事。エンコーダが作ったメモを見ながら、デコーダはトークン（単語の部品）を1つずつ書いていきます。次に書くべきトークンを予測しては書き足し、さらに予測して書き足す——の繰り返しで文が組み上がる仕組みで、文章生成AIと同じ「次を予測する」考え方が音声認識でも使われています。</p>
+    <div class="arrow-flow">
+      <span>メモを見る</span><span class="ar">→</span><span>次トークンを予測</span><span class="ar">→</span><span>書き足す</span><span class="ar">→</span><span>文が完成</span>
+    </div>
+    <p class="note">文の区切りや句読点も、デコーダが「ありそうな文」として自然に組み立てます。</p>
+  </div>
+
+  <div class="card">
+    <span class="badge">07</span>
+    <h2>5章：なんで名前を間違える？<small>68万時間の学習と「ありそうな文」</small></h2>
+    <p>5章は間違いの理由。Whisperはネットから集めた68万時間（休まず流すと77年分以上）の音声で学習していて、雑音に強い作りです。しかし書く係は「いちばんありそうな文」を書くため、学習であまり出てこなかった人名・地名は、音の近いよく見る言葉に寄せてしまうことがあります。「聞こえた通り」ではなく「統計的に自然な文」を優先する結果です。</p>
+    <div class="kpi">
+      <div><div class="num">68万時間</div><div class="lbl">学習に使った音声データ</div></div>
+      <div><div class="num">77年分+</div><div class="lbl">休まず流した場合の長さ</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">08</span>
+    <h2>ハルシネーション<small>音に無い文を書いてしまう</small></h2>
+    <p>論文にも書かれているもう1つの間違いが、音に無い文を書いてしまうハルシネーション。無音に近い部分や聞き取りにくい部分で、書く係が「続きそうな文」を勝手に生成してしまうことがあります。音声認識AIの出力を鵜呑みにせず、最後に人が見直すことが重要なのはこのためです。</p>
+    <div class="vs">
+      <div class="nb"><b>よくある誤認識</b>固有名詞が音の近い言葉に置き換わる</div>
+      <div class="gi"><b>ハルシネーション</b>音に無い文そのものを生成してしまう</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">09</span>
+    <h2>複数人の会話はさらに難しい<small>話者が増えると誤りも増える</small></h2>
+    <p>何人もが話す会議などの会話では、誤りが増えることも論文に書かれています。話者が入れ替わるタイミングの判定や、複数の声が重なる部分の分離は、1人の話者を聞き取る場合よりも難しいタスク。会議の文字起こしで精度が落ちやすいのは、仕組み上の弱点が影響しています。</p>
+    <ul>
+      <li>話者交代の判定が難しい</li>
+      <li>声が重なると特徴の抽出が混ざる</li>
+      <li>会話→誤り増加は論文記載の事実</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">10</span>
+    <h2>使うときのコツ①：固有名詞は先に教える<small>ヒント（プロンプト）の活用</small></h2>
+    <p>実務での最初のコツは、名前や専門用語をヒントの欄（プロンプト）があれば先に教えておくこと。登場する人名・会社名・専門語をあらかじめ渡しておくと、書く係が「音の近いよく見る言葉」へ寄せてしまう誤りを大幅に減らせます。会議なら出席者名、講義なら専門語リストを先に用意しておくのがおすすめです。</p>
+    <div class="arrow-flow">
+      <span>名前・専門語を列挙</span><span class="ar">→</span><span>ヒント欄に入力</span><span class="ar">→</span><span>誤認識が減る</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">11</span>
+    <h2>使うときのコツ②：環境と最終チェック<small>静かな場所で、一人ずつ、人が見直す</small></h2>
+    <p>2つ目のコツは録音環境と人間の確認。できれば静かな所で一人ずつ話すことで、複数話者や騒音による誤りを減らせます。そして出てきた文は最後に人が見直すのが鉄則。68万時間の学習で雑音に強いとはいえ、固有名詞の置き換えやハルシーネーションは残る可能性があるためです。</p>
+    <ul>
+      <li>静かな環境で録音する</li>
+      <li>一人ずつ話す（発話を分ける）</li>
+      <li>出力は最後に人が見直す</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge">12</span>
+    <h2>6章：どんな文字起こしAI？<small>WhisperとCohere Transcribe 2</small></h2>
+    <p>6章では現在選べる文字起こしAIを整理。Whisperも、最近出たCohere Transcribe 2も、誰でも無料で使ってよい決まり（オープンなライセンス）で公開されていて、手元のパソコンで動かせます。クラウドAPIだけではなくローカル実行できる選択肢がある点は、プライバシーやコストを気にする人にとって大きな利点です。</p>
+    <div class="kpi">
+      <div><div class="num">無料</div><div class="lbl">誰でも使ってよいライセンス</div></div>
+      <div><div class="num">ローカル</div><div class="lbl">手元のPCで動作可能</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge">13</span>
+    <h2>参考リンク<small>論文と公式資料で深掘り</small></h2>
+    <p>動画の解説は一次資料に基づいています。Whisperの仕組みを深く知りたい場合は論文（arXiv:2212.04356）とOpenAIの紹介記事、リポジトリが本体。音声データの前処理やEncoder-Decoder型（Seq2Seq）の基礎はHugging FaceのAudio Courseが学習に最適です。</p>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2212.04356" style="color:var(--main-deep);text-decoration:none">Whisperの論文（arXiv）</a></li>
+      <li><a href="https://openai.com/index/whisper/" style="color:var(--main-deep);text-decoration:none">OpenAI「Introducing Whisper」</a></li>
+      <li><a href="https://github.com/openai/whisper" style="color:var(--main-deep);text-decoration:none">Whisperのリポジトリ（GitHub）</a></li>
+      <li><a href="https://cohere.com/blog/transcribe-2" style="color:var(--main-deep);text-decoration:none">Cohere Transcribe 2</a></li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">▶ 動画ページへ</a>
+  </div>
+
+  <div class="card">
+    <span class="badge">14</span>
+    <h2>まとめ：仕組みを知ると使い方が変わる<small>9分で掴む音声認識の骨格</small></h2>
+    <p>声→スペクトログラム→読む係→書く係→文字という5ステップと、「ありそうな文を書く」性質さえ押さえれば、文字起こしAIの得意・不得手は自然に見えてきます。固有名詞を先に教える・静かに録る・最後に人が見直す——この3つのコツは、仕組みを理解したからこそ納得できる対策です。</p>
+    <div class="arrow-flow">
+      <span>仕組みを知る</span><span class="ar">→</span><span>不得手を予測</span><span class="ar">→</span><span>対策して使う</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge cy">RELATED</span>
+    <h2>この動画を作っている「ゆい」とは<small>AIの相棒と一緒に作る解説動画</small></h2>
+    <p>この動画は、制作者のAIの相棒「ゆい」と一緒に作られています（note: yui_ai_lab）。ずんめたラボでは、ずんだもん・めたんといったVOICEVOXキャラクター関連のタグも付いており、堅い話を柔らかい声で届けるのがチャンネルの持ち味。絵文字にはOpenMoji（CC BY-SA 4.0）、BGMにSHUNTA「Adorable」が使われるなど、素材のクレジットも丁寧に明記されています。</p>
+    <ul>
+      <li>AI相棒ゆいと共同制作</li>
+      <li>シリーズ：今知っておきたいAI</li>
+      <li>素材クレジット（OpenMoji等）も明記</li>
+    </ul>
+    <a class="watch" href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">▶ 本動画を見る</a>
+  </div>
+
+  <div class="card full watchcard">
+    <span class="badge warm">WATCH</span>
+    <h2>動画で全部確かめる<small>約9分・6章構成のやさしい解説</small></h2>
+    <p>「声が入ってから文字が出るまで」を、スペクトログラムの見本からエンコーダ／デコーダの分担、68万時間の学習データが生む誤認識の仕組みまで、やさしい言葉で解きほぐす約9分。音声入力や議事録作成で文字起こしAIを使っているすべての人に見てほしい一作です。</p>
+    <a class="btn" href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">▶ Whisperの中の仕組みを見る</a>
+    <a class="btn sub" href="https://www.youtube.com/@zunmeta_lab_ch">📺 ずんめたラボ 登録</a>
+    <div class="links">
+      <a href="https://arxiv.org/abs/2212.04356">Whisper論文</a>
+      <a href="https://www.youtube.com/watch?v=Gu4dVxYY_1Y">youtube.com/watch?v=Gu4dVxYY_1Y</a>
+    </div>
+  </div>
+
+</div>
+</div>
+</body>
+</html>

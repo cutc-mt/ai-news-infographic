@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Google「Gemini Transcribe 1」徹底解説 | ずんめたラボ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: ディープオリーブ×サンフラワーイエロー(青紫×アンバー・テラコッタ・紺×ミント・ディープティール×ゴールド・深夜スカイ×ネオンシアン・カカオブラウン×アプリコット・ワインレッド×スチールブルー等は回避) === */
+  --indigo: #3F4A1E;        /* ディープオリーブ: メイン */
+  --peri: #6E7C34;          /* オリーブ: サブ */
+  --amber: #F4C430;         /* サンフラワーイエロー: アクセント */
+  --deep-amber: #B98E0A;    /* 濃いサンフラワー */
+  --lilac: #F4F6E4;         /* ペールライム: 背景 */
+  --white-card: #FDFDF6;    /* カード背景 */
+  --ink: #2E3018;           /* テキスト */
+  --muted: #6B6E4A;         /* 補足テキスト */
+  --crimson: #A84A38;       /* 注意・警告 */
+  --pale-lilac: #E5EAD0;    /* タグ(オリーブ) */
+  --pale-amber: #FBEFC6;    /* タグ(サンフラワー) */
+  --ui-color-1: #3F4A1E;    /* 互換用 */
+  --ui-color-2: #F4C430;    /* 互換用 */
+  --ui-color-3: #E5EAD0;    /* 互換用 */
+  --ui-color-4: #2E3018;    /* 互換用 */
+  --ui-color-5: #A84A38;    /* 互換用 */
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--lilac);
+  color: var(--ink);
+  line-height: 1.6;
+  font-size: 16px;
+}
+.container {
+  width: 100%;
+  max-width: 2000px;
+  margin: 0 auto;
+  padding: 20px;
+}
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 40px 20px 30px;
+  position: relative;
+  background: linear-gradient(135deg, rgba(63,74,30,0.10) 0%, rgba(244,196,48,0.14) 50%, rgba(110,124,52,0.10) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+}
+.header-icon {
+  font-size: 6rem;
+  color: var(--deep-amber);
+  animation: fa-bounce 3s ease-in-out infinite;
+  margin-bottom: 10px;
+  display: inline-block;
+}
+.header h1 {
+  font-family: 'Kaisei Decol', serif;
+  font-size: 36px;
+  color: var(--ink);
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.header .subtitle {
+  font-size: 18px;
+  color: var(--peri);
+  font-weight: bold;
+}
+.header .date {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.header .date i { color: var(--deep-amber); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 26px;
+  color: var(--indigo);
+  border-left: 8px solid var(--amber);
+  padding-left: 14px;
+  margin: 28px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.section-title i { color: var(--deep-amber); }
+/* === グリッド === */
+.section-layout {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+  align-items: stretch;
+}
+/* === カード === */
+.section-card {
+  background: var(--white-card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(63,74,30,0.13);
+  position: relative;
+  overflow: hidden;
+  border-top: 4px solid var(--peri);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.section-card:hover {
+  box-shadow: 6px 10px 22px rgba(63,74,30,0.24);
+  transform: translateY(-4px);
+}
+.section-card.accent { border-top-color: var(--amber); }
+.section-card.warn { border-top-color: var(--crimson); }
+.mega-icon-container {
+  text-align: center;
+  margin: 12px 0 8px;
+}
+.mega-icon-container i.fa-5x {
+  animation: fa-beat-fade 4s ease-in-out infinite;
+}
+.card-content { padding: 0 6px 10px; flex: 1; }
+.section-card h2 {
+  font-family: 'Kaisei Decol', serif;
+  font-size: 22px;
+  color: var(--indigo);
+  text-align: center;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+.section-card h2 i { font-size: 0.7em; color: var(--deep-amber); margin-right: 6px; }
+/* === リスト === */
+.keyword-list {
+  margin: 12px 0;
+  padding: 0;
+  list-style-type: none;
+}
+.keyword-list li {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: flex-start;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.keyword-list li > i {
+  margin-right: 8px;
+  color: var(--deep-amber);
+  min-width: 18px;
+  margin-top: 4px;
+}
+.keyword-list li > span { flex: 1; }
+/* === タグ === */
+.keyword-tag {
+  background-color: var(--pale-amber);
+  color: var(--indigo);
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin: 0 3px;
+  display: inline-block;
+  font-weight: bold;
+  font-size: 14px;
+  border: 1px solid rgba(63,74,30,0.25);
+  white-space: nowrap;
+}
+.keyword-tag.indigo {
+  background-color: var(--pale-lilac);
+  color: var(--indigo);
+  border-color: rgba(110,124,52,0.4);
+}
+.keyword-tag.warn {
+  background-color: #F6E0DB;
+  color: var(--crimson);
+  border-color: rgba(168,74,56,0.3);
+}
+/* === 吹き出し === */
+.speech-bubble {
+  position: relative;
+  background: #fff;
+  border: 3px solid var(--indigo);
+  border-radius: 18px;
+  padding: 10px 14px;
+  margin: 14px 4px 18px;
+  font-family: 'Yomogi', cursive;
+  box-shadow: 3px 3px 10px rgba(0,0,0,0.08);
+  transform: rotate(-1deg);
+}
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -13px;
+  left: 20px;
+  border-width: 12px 8px 0;
+  border-style: solid;
+  border-color: var(--indigo) transparent;
+  display: block;
+  width: 0;
+}
+.speech-bubble.right::after { left: auto; right: 20px; }
+.speech-bubble.top::after {
+  bottom: auto;
+  top: -13px;
+  border-width: 0 8px 12px;
+}
+.speech-bubble.variant-1 {
+  background: #FCF6D2;
+  border-color: var(--amber);
+  transform: rotate(1deg);
+}
+.speech-bubble.variant-1::after { border-color: var(--amber) transparent; }
+.speech-bubble.variant-2 {
+  background: #F7E4E0;
+  border-color: var(--crimson);
+  transform: rotate(-2deg);
+}
+.speech-bubble.variant-2::after { border-color: var(--crimson) transparent; }
+.speech-bubble.variant-3 {
+  background: #ECEFD9;
+  border-color: var(--peri);
+  transform: rotate(1.5deg);
+}
+.speech-bubble.variant-3::after { border-color: var(--peri) transparent; }
+.handwritten {
+  font-family: 'Yomogi', cursive;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink);
+  display: block;
+}
+.handwritten i { color: var(--deep-amber); margin-right: 4px; }
+/* === 対比テーブル === */
+.vs-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.vs-table th, .vs-table td {
+  border: 1px solid rgba(63,74,30,0.25);
+  padding: 6px 8px;
+  text-align: left;
+}
+.vs-table th {
+  background: var(--pale-lilac);
+  color: var(--indigo);
+  font-family: 'Kaisei Decol', serif;
+  white-space: nowrap;
+}
+.vs-table td:first-child { color: var(--muted); white-space: nowrap; font-size: 13px; }
+/* === バー比較 === */
+.bar-row { margin: 10px 0; }
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+.bar-track {
+  background: #E4E7D2;
+  border-radius: 10px;
+  height: 18px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+.bar-fill.fast { background: linear-gradient(90deg, #C79E0B, var(--amber)); }
+.bar-fill.mid  { background: linear-gradient(90deg, #55622A, var(--peri)); }
+.bar-fill.slow { background: linear-gradient(90deg, #8A3A2C, var(--crimson)); }
+/* === フロー図 === */
+.flow-v { list-style: none; margin: 10px 0; }
+.flow-v li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--pale-lilac);
+  border: 1.5px solid var(--peri);
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin: 0 auto 14px;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--indigo);
+  max-width: 92%;
+  position: relative;
+}
+.flow-v li i { color: var(--deep-amber); }
+.flow-v li::after {
+  content: '\f078';
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  position: absolute;
+  left: 50%;
+  bottom: -21px;
+  transform: translateX(-50%);
+  color: var(--amber);
+  font-size: 12px;
+}
+.flow-v li:last-child::after { content: ''; }
+/* === フッター === */
+.footer {
+  margin-top: 40px;
+  padding: 24px;
+  background: var(--indigo);
+  border-radius: 20px;
+  color: #F0F2DC;
+  text-align: center;
+  font-size: 15px;
+}
+.footer a { color: #F7D96B; text-decoration: underline; }
+.footer .source { margin-bottom: 8px; }
+.footer .note { font-size: 13px; opacity: 0.75; margin-top: 10px; }
+/* === レスポンシブ === */
+@media (max-width: 1600px) { .section-layout { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1000px) { .section-layout { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) {
+  .section-layout { grid-template-columns: 1fr; }
+  .header h1 { font-size: 26px; }
+  .header-icon { font-size: 4.5rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ヘッダー -->
+  <header class="header">
+    <div><i class="fa-solid fa-file-audio fa-7x header-icon" aria-hidden="true"></i></div>
+    <h1>8時間の録音も1回で文字に<br>Google「Gemini Transcribe 1」</h1>
+    <p class="subtitle">〜 言葉で探せる次世代文字起こしAIの使い分けまで徹底解説 〜</p>
+    <p class="date"><i class="fa-solid fa-calendar-days"></i>2026-12-15 公開 / ずんめたラボ の動画をグラフィックレコーディング風にまとめました</p>
+  </header>
+
+  <div class="section-layout">
+
+    <!-- ============ 導入 ============ -->
+    <div class="section-title"><i class="fa-solid fa-flag"></i>まず、結論から</div>
+
+    <!-- カード1 -->
+    <div class="section-card accent">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-bullseye fa-5x" style="color: var(--indigo);"></i>
+        <h2>結論を先に話すと</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-microphone-lines fa-lg"></i><span>Googleが<span class="keyword-tag indigo">Gemini Transcribe 1</span>を公開。録音を渡すと<span class="keyword-tag indigo">文字にして返してくれる</span>AI</span></li>
+          <li><i class="fa-solid fa-clock-rotate-left fa-lg"></i><span><span class="keyword-tag">8時間の録音も1回</span>で文字起こしできる長さの上限</span></li>
+          <li><i class="fa-solid fa-magnifying-glass fa-lg"></i><span>文字になった録音を<span class="keyword-tag indigo">言葉で検索</span>して、そこだけ聞き直せる</span></li>
+          <li><i class="fa-solid fa-arrows-rotate fa-lg"></i><span>録音を<span class="keyword-tag">どのAIで文字にするか自分で選べる</span>時代になった</span></li>
+        </ul>
+        <div class="speech-bubble">
+          <span class="handwritten"><i class="fa-solid fa-lightbulb fa-lg"></i>「2時間の録音、頭から聞き直すのは嫌なのだ」—— そんな悩みに応えるAIが登場なのだ!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード2 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-list-check fa-5x" style="color: var(--deep-amber);"></i>
+        <h2>見どころは3つ</h2>
+      </div>
+      <div class="card-content">
+        <ul class="flow-v">
+          <li><i class="fa-solid fa-file-audio"></i>長い録音を丸ごと渡す</li>
+          <li><i class="fa-solid fa-users"></i>話した人ごとに分ける</li>
+          <li><i class="fa-solid fa-code-branch"></i>どのAIで文字にするか決める</li>
+        </ul>
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-graduation-cap fa-lg"></i><span>導入は「セミナー2時間を録音した」<span class="keyword-tag">あるあるの悩み</span>からスタート</span></li>
+          <li><i class="fa-solid fa-circle-question fa-lg"></i><span>「先生のおすすめの本は?」→ <span class="keyword-tag indigo">言葉で探せば一発</span></span></li>
+        </ul>
+        <div class="speech-bubble variant-1">
+          <span class="handwritten"><i class="fa-solid fa-map-signs fa-lg"></i>長さ・名前・話者分けの3本柱で見ていくのがこの動画の作法なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード3 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-book-open-reader fa-5x" style="color: var(--peri);"></i>
+        <h2>公式デモ: 6時間37分</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-feather fa-lg"></i><span>小説を<span class="keyword-tag indigo">1人で読み上げた録音</span>(6時間37分)を用意</span></li>
+          <li><i class="fa-solid fa-hand-pointer fa-lg"></i><span>ファイルを<span class="keyword-tag">1つ入れてボタンを押すだけ</span>という簡単さ</span></li>
+          <li><i class="fa-solid fa-hourglass fa-lg"></i><span>文字になるまで日本語表示で<span class="keyword-tag">約90秒</span>(映像は縮めたイメージ)</span></li>
+          <li><i class="fa-solid fa-clock fa-lg"></i><span>文字ごとに<span class="keyword-tag indigo">言った時刻がつく</span>、例:「6.32秒から」</span></li>
+        </ul>
+        <div class="speech-bubble variant-3">
+          <span class="handwritten"><i class="fa-solid fa-stopwatch fa-lg"></i>6時間半が90秒で文字になる。しかも時刻は8万語を超える単語の全部につくのだ!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード4 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-book-bookmark fa-5x" style="color: var(--indigo);"></i>
+        <h2>言葉を「引く」と分かる</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-book fa-lg"></i><span>仕組みは<span class="keyword-tag indigo">本の裏の索引</span>と同じ。言葉を引けばどこにあるか分かる</span></li>
+          <li><i class="fa-solid fa-forward fa-lg"></i><span>公式デモでは<span class="keyword-tag">5時間17分の地点へ一気にジャンプ</span></span></li>
+          <li><i class="fa-solid fa-ear-listen fa-lg"></i><span>その場で読んでいる<span class="keyword-tag">該当の発言</span>だけを聞ける</span></li>
+          <li><i class="fa-solid fa-bolt fa-lg"></i><span>探した言葉のところから<span class="keyword-tag indigo">聞き直せる</span>のが最大の価値</span></li>
+        </ul>
+        <div class="speech-bubble variant-1 right">
+          <span class="handwritten"><i class="fa-solid fa-face-grin-stars fa-lg"></i>「おすすめの本」も索引で引いて5時間17分へ飛べばいいのだ。頭から聞き直さなくて済むのだ!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 性能と対応 ============ -->
+    <div class="section-title"><i class="fa-solid fa-gauge-high"></i>性能と言語対応</div>
+
+    <!-- カード5 -->
+    <div class="section-card accent">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-code-compare fa-5x" style="color: var(--deep-amber);"></i>
+        <h2>旧モデルとの違い</h2>
+      </div>
+      <div class="card-content">
+        <table class="vs-table">
+          <tr><th>項目</th><th>旧モデル</th><th>Transcribe 1</th></tr>
+          <tr><td>時刻つき上限</td><td><b>1回30分まで</b></td><td><b>1回8時間まで</b></td></tr>
+          <tr><td>8時間の録音</td><td><b>14個に分割</b></td><td><b>1回でOK</b></td></tr>
+          <tr><td>名前一覧×時刻</td><td><b>併用不可</b></td><td><b>併用できる</b></td></tr>
+        </table>
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-scissors fa-lg"></i><span>旧モデルは時刻をつけると<span class="keyword-tag">30分ずつ切って渡す</span>必要があった</span></li>
+        </ul>
+        <div class="speech-bubble variant-1">
+          <span class="handwritten"><i class="fa-solid fa-arrow-trend-up fa-lg"></i>時刻つきのまま8時間を1回で渡せるのが、今回の一番大きな進歩なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード6 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-language fa-5x" style="color: var(--peri);"></i>
+        <h2>93言語に対応</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-globe fa-lg"></i><span>公式デモは英語だったが、<span class="keyword-tag indigo">93言語に対応</span></span></li>
+          <li><i class="fa-solid fa-jet-fighter-up fa-lg"></i><span>もちろん<span class="keyword-tag">日本語の録音でも使える</span></span></li>
+          <li><i class="fa-solid fa-sitemap fa-lg"></i><span>海外の音声も日本語圏の音声も<span class="keyword-tag indigo">同じ場所で</span>文字にできる</span></li>
+        </ul>
+        <div class="speech-bubble variant-3">
+          <span class="handwritten"><i class="fa-solid fa-comments fa-lg"></i>「日本は英語だったのだ。日本語でも使えるのだ?」「使えるわよ」—— 日本語勢にも朗報なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード7 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-gauge-simple-high fa-5x" style="color: var(--indigo);"></i>
+        <h2>どれくらい正確?</h2>
+      </div>
+      <div class="card-content">
+        <div class="bar-row">
+          <div class="bar-label"><span>最上位のAI(英語試験)</span><span>1.7%</span></div>
+          <div class="bar-track"><div class="bar-fill fast" style="width: 28%;"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>Gemini Transcribe 1</span><span>2.2%</span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width: 37%;"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>旧モデル(英語試験)</span><span>2.6%</span></div>
+          <div class="bar-track"><div class="bar-fill slow" style="width: 43%;"></div></div>
+        </div>
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-flask fa-lg"></i><span>AIを比べる会社の英語試験で<span class="keyword-tag">誤り2.2%</span>(旧2.6%から改善)</span></li>
+          <li><i class="fa-solid fa-language fa-lg"></i><span>日本語はGoogle試験で<span class="keyword-tag indigo">100文字に3文字ほど</span>の誤り</span></li>
+          <li><i class="fa-solid fa-triangle-exclamation fa-lg"></i><span>会議で<span class="keyword-tag warn">声が重なる</span>ともっと増える見込み</span></li>
+        </ul>
+        <div class="speech-bubble variant-2">
+          <span class="handwritten"><i class="fa-solid fa-shield-halved fa-lg"></i>大事なところは時刻から聞き直して確かめる。時刻があれば間違い確認も早いのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード8 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-brands fa-youtube fa-5x" style="color: var(--deep-amber);"></i>
+        <h2>YouTubeの字幕にも</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-closed-captioning fa-lg"></i><span>YouTubeの<span class="keyword-tag indigo">自動字幕</span>に新しいAIが導入された</span></li>
+          <li><i class="fa-solid fa-bolt fa-lg"></i><span>字幕で見るだけなら<span class="keyword-tag">誰でも今すぐ</span>恩恵を受けられる</span></li>
+          <li><i class="fa-solid fa-user-graduate fa-lg"></i><span>録音を渡す場所は<span class="keyword-tag warn">仕事でAIを使う人向け</span>のもの</span></li>
+          <li><i class="fa-solid fa-toolbox fa-lg"></i><span>セミナーのような録音には<span class="keyword-tag indigo">別の道具</span>も後で紹介</span></li>
+        </ul>
+        <div class="speech-bubble variant-1">
+          <span class="handwritten"><i class="fa-solid fa-tv fa-lg"></i>「いつもの字幕にも入っているなら僕もすぐ使えるのだ!」—— 字幕だけでも実感できる進化なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 機能の深掘り ============ -->
+    <div class="section-title"><i class="fa-solid fa-microscope"></i>機能の深掘り</div>
+
+    <!-- カード9 -->
+    <div class="section-card accent">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-prescription-bottle-medical fa-5x" style="color: var(--indigo);"></i>
+        <h2>名前を先に教える</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-user-md fa-lg"></i><span>お医者さんの<span class="keyword-tag indigo">15秒の音声メモ</span>、薬の名前が多数登場</span></li>
+          <li><i class="fa-solid fa-triangle-exclamation fa-lg"></i><span>最初は綴り間違いが<span class="keyword-tag warn">4箇所</span>(赤く表示)される例</span></li>
+          <li><i class="fa-solid fa-list-ol fa-lg"></i><span>薬・検査名<span class="keyword-tag">242語の一覧</span>を渡して同じ録音をもう一度文字化</span></li>
+          <li><i class="fa-solid fa-circle-check fa-lg"></i><span>すると<span class="keyword-tag">4箇所全部が緑に</span>。3文字目の「王」も「O」に直る</span></li>
+        </ul>
+        <div class="speech-bubble variant-1">
+          <span class="handwritten"><i class="fa-solid fa-wand-magic-sparkles fa-lg"></i>正式名を先に教えるだけで誤記が消える。固有名詞対策の決定版なのだ!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード10 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-clipboard-list fa-5x" style="color: var(--peri);"></i>
+        <h2>カスタム語彙の特徴</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-tags fa-lg"></i><span>この機能の名前は<span class="keyword-tag indigo">カスタム語彙</span>(言葉を先に教える機能)</span></li>
+          <li><i class="fa-solid fa-hashtag fa-lg"></i><span>一覧は<span class="keyword-tag">1回2000語まで</span>渡せる</span></li>
+          <li><i class="fa-solid fa-ban fa-lg"></i><span>一覧にあっても<span class="keyword-tag warn">録音で言っていなければ書かない</span>とGoogleが説明</span></li>
+          <li><i class="fa-solid fa-calendar-check fa-lg"></i><span>初めての集まりの前に<span class="keyword-tag indigo">名簿を渡しておく</span>と安心</span></li>
+        </ul>
+        <div class="speech-bubble variant-3">
+          <span class="handwritten"><i class="fa-solid fa-lightbulb fa-lg"></i>聞き間違えた名前は検索しても出てこない。先に一覧を渡すのがコツなのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード11 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-link fa-5x" style="color: var(--deep-amber);"></i>
+        <h2>名前一覧×時刻の併用</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-handshake-angle fa-lg"></i><span>名前を教えても<span class="keyword-tag indigo">時刻はそのままつく</span></span></li>
+          <li><i class="fa-solid fa-xmark fa-lg"></i><span>旧モデルでは名前一覧と時刻が<span class="keyword-tag warn">一緒に使えなかった</span></span></li>
+          <li><i class="fa-solid fa-check-double fa-lg"></i><span>新モデルは<span class="keyword-tag">両方を同時に利用可能</span></span></li>
+          <li><i class="fa-solid fa-route fa-lg"></i><span>名前で探して行ったところから<span class="keyword-tag indigo">そのまま聞き直せる</span></span></li>
+        </ul>
+        <div class="speech-bubble">
+          <span class="handwritten"><i class="fa-solid fa-star fa-lg"></i>「そこが今回の進歩よ」—— 先生の名前や専門用語を先に教えて、時刻で追いかけるのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード12 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-users-viewfinder fa-5x" style="color: var(--indigo);"></i>
+        <h2>話者分離は8人まで</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-podcast fa-lg"></i><span>5人が話す<span class="keyword-tag indigo">14分52秒の番組</span>を話した人ごとに番号付け</span></li>
+          <li><i class="fa-solid fa-user-group fa-lg"></i><span>話した人を分けることを<span class="keyword-tag">話者分離</span>と呼ぶ</span></li>
+          <li><i class="fa-solid fa-arrows-split-up-and-left fa-lg"></i><span>新モデルは<span class="keyword-tag">8人まで分けられる</span>、短い返事も別々</span></li>
+          <li><i class="fa-solid fa-flask-vial fa-lg"></i><span>旧モデルも8人までだが<span class="keyword-tag warn">3人以上は実験段階</span>の断り書きあり</span></li>
+        </ul>
+        <div class="speech-bubble variant-3">
+          <span class="handwritten"><i class="fa-solid fa-comments fa-lg"></i>「4番の人が言ったのだ」と一言ずつ番号がつく。誰が言ったか迷わなくなるのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード13 -->
+    <div class="section-card warn">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-scissors fa-5x" style="color: var(--crimson);"></i>
+        <h2>話者分離の上限は15分</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-hourglass-half fa-lg"></i><span>人に分けられるのは<span class="keyword-tag warn">1回15分まで</span>の録音だけ</span></li>
+          <li><i class="fa-solid fa-arrow-down fa-lg"></i><span>旧モデルは30分までだったので<span class="keyword-tag warn">ここは短くなった</span></span></li>
+          <li><i class="fa-solid fa-file-lines fa-lg"></i><span>1時間の会議は<span class="keyword-tag">15分ずつ切って渡す</span>、番号は切ったごとに付く</span></li>
+          <li><i class="fa-solid fa-seedling fa-lg"></i><span>丸ごと分けられる日は<span class="keyword-tag indigo">伸び次第</span>で近いかもしれない</span></li>
+        </ul>
+        <div class="speech-bubble variant-2">
+          <span class="handwritten"><i class="fa-solid fa-triangle-exclamation fa-lg"></i>どの番号が誰かを見て合わせる手間はある。長時間会議は工夫が必要なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード14 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-phone-volume fa-5x" style="color: var(--deep-amber);"></i>
+        <h2>ライブ版も同日登場</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-bolt fa-lg"></i><span>同じ日に<span class="keyword-tag indigo">Gemini Transcribe Live 1</span>も発表</span></li>
+          <li><i class="fa-solid fa-headset fa-lg"></i><span>航空会社への電話で<span class="keyword-tag">予約番号6つをその場で全部正しく</span>書き取り</span></li>
+          <li><i class="fa-solid fa-volume-low fa-lg"></i><span>音の細い電話で後ろに人の声がしても<span class="keyword-tag indigo">正確に認識</span></span></li>
+          <li><i class="fa-solid fa-building fa-lg"></i><span>電話の窓口を作る人には<span class="keyword-tag">嬉しい機能</span></span></li>
+        </ul>
+        <div class="speech-bubble variant-1">
+          <span class="handwritten"><i class="fa-solid fa-waveform-lines fa-lg"></i>録音を渡すのは「ライブがつかない方」。話しているその場で文字にするのはライブ版の役目なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 選び方とまとめ ============ -->
+    <div class="section-title"><i class="fa-solid fa-scale-balanced"></i>使い方・選び方・まとめ</div>
+
+    <!-- カード15 -->
+    <div class="section-card accent">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-screwdriver-wrench fa-5x" style="color: var(--indigo);"></i>
+        <h2>使い方と料金</h2>
+      </div>
+      <div class="card-content">
+        <ul class="flow-v">
+          <li><i class="fa-solid fa-window-maximize"></i>Google AI Studioをブラウザで開く</li>
+          <li><i class="fa-solid fa-hand-pointer"></i>このAIを選んで録音を入れる</li>
+          <li><i class="fa-solid fa-play"></i>実行を押すと文字が出てくる</li>
+        </ul>
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-cake-candles fa-lg"></i><span><span class="keyword-tag">18歳以上なら無料で開始</span>、1回1時間ちょっとが目安</span></li>
+          <li><i class="fa-solid fa-coins fa-lg"></i><span>超過分は<span class="keyword-tag indigo">1時間あたり約0.19ドル</span>の従量課金</span></li>
+          <li><i class="fa-solid fa-wallet fa-lg"></i><span>最初に<span class="keyword-tag">5ドル以上</span>入れておくのが基本、使った分だけ払う</span></li>
+        </ul>
+        <div class="speech-bubble variant-1 right">
+          <span class="handwritten"><i class="fa-solid fa-money-bill fa-lg"></i>短い録音なら無料枠で十分。でもその前に注意があるのだ…!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード16 -->
+    <div class="section-card warn">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-user-shield fa-5x" style="color: var(--crimson);"></i>
+        <h2>プライバシー注意</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-eye fa-lg"></i><span><span class="keyword-tag warn">無料枠の録音は製品改善に使われ、人が読むこともある</span></span></li>
+          <li><i class="fa-solid fa-lock fa-lg"></i><span>会社の秘密や個人の情報は<span class="keyword-tag warn">無料枠に入れたらダメ</span></span></li>
+          <li><i class="fa-solid fa-shield-halved fa-lg"></i><span>払う方法なら改善には使われない。ただし<span class="keyword-tag">送ったものは55日残る</span></span></li>
+          <li><i class="fa-solid fa-user-tie fa-lg"></i><span>決まりに反する使い方が疑われると<span class="keyword-tag warn">担当者が見る</span>ことも</span></li>
+        </ul>
+        <div class="speech-bubble variant-2">
+          <span class="handwritten"><i class="fa-solid fa-key fa-lg"></i>文字にする前に「人に聞かれて困る録音か?」を先に決めるのが鉄則なのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード17 -->
+    <div class="section-card">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-map fa-5x" style="color: var(--peri);"></i>
+        <h2>録音の道具の選び方</h2>
+      </div>
+      <div class="card-content">
+        <table class="vs-table">
+          <tr><th>状況</th><th>おすすめの道具</th></tr>
+          <tr><td>読む・質問する</td><td><b>Geminiノートブック</b>(旧NotebookLM、1ファイル200MB≒MP3で3時間)</td></tr>
+          <tr><td>仕事で時刻・一覧</td><td><b>Gemini Transcribe 1</b>(AI Studio)</td></tr>
+          <tr><td>外に出せない録音</td><td><b>Whisper</b>(自PCで動く、OpenAIが無料配布、コマンド向け)</td></tr>
+          <tr><td>会社の会議</td><td><b>会社の決まりが優先</b>、認められた道具を使う</td></tr>
+        </table>
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-lightbulb fa-lg"></i><span>判断は2つだけ:<span class="keyword-tag">「人に聞かれて困るか」</span>×<span class="keyword-tag">「時刻や名前一覧が要るか」</span></span></li>
+        </ul>
+        <div class="speech-bubble variant-3">
+          <span class="handwritten"><i class="fa-solid fa-compass fa-lg"></i>セミナーはノートブック、ご近所はWhisper。答え合わせで選び方が定まったのだ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- カード18 -->
+    <div class="section-card accent">
+      <div class="mega-icon-container">
+        <i class="fa-solid fa-rocket fa-5x" style="color: var(--deep-amber);"></i>
+        <h2>まとめ: 録音の未来</h2>
+      </div>
+      <div class="card-content">
+        <ul class="keyword-list">
+          <li><i class="fa-solid fa-bolt fa-lg"></i><span><span class="keyword-tag">8時間の録音も言葉で探せる</span>時代に。時刻を見て合った場所だけ聞き直す</span></li>
+          <li><i class="fa-solid fa-pills fa-lg"></i><span>名前を先に教えれば<span class="keyword-tag indigo">薬の名前も正しく</span>書いてくれる</span></li>
+          <li><i class="fa-solid fa-arrows-turn-right fa-lg"></i><span>録音は「頭から聞き直すもの」から<span class="keyword-tag">「言葉で探してそこだけ聞くもの」</span>へ</span></li>
+          <li><i class="fa-solid fa-youtube fa-lg"></i><span>新しいAIが出たら<span class="keyword-tag indigo">自分の用事に使えるかまで</span>見せるのがずんめたラボ流</span></li>
+        </ul>
+        <div class="speech-bubble variant-1">
+          <span class="handwritten"><i class="fa-solid fa-moon fa-lg"></i>ご近所の録音を文字にしたら「2時15分にうるさい」の声も…今夜は静かに寝るのだ。おしまい!</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /section-layout -->
+
+  <!-- フッター -->
+  <footer class="footer">
+    <p class="source">🎬 動画: <a href="https://www.youtube.com/watch?v=LSFeuB_B5DM" target="_blank">ずんめたラボ</a>「Google「Gemini Transcribe 1」登場　8時間の録音も1回で文字に、言葉で探せるAI」</p>
+    <p class="note">このインフォグラフィックは上記動画の内容をグラフィックレコーディング風にまとめたものです。評価・推測は動画投稿者さんの主観に基づきます(数値は動画内言及ベースのため公式ページで最新情報をご確認ください)。生成日: 2026-12-15</p>
+  </footer>
+
+</div>
+
+<script>
+// スクロール連動のカード出現アニメーション
+document.addEventListener('DOMContentLoaded', function() {
+  var cards = document.querySelectorAll('.section-card');
+  if (!('IntersectionObserver' in window)) {
+    cards.forEach(function(c) { c.classList.add('visible'); });
+    return;
+  }
+  var io = new IntersectionObserver(function(entries) {
+    entries.forEach(function(e) {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  cards.forEach(function(c) { io.observe(c); });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIエージェントはなぜ本番で壊れるのか | Cole Medin × Inngest | 耐久性のある実行・18カード完全解説</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: ストロベリーミルク(ディープローズ×ピーチ) (既存のラベンダープラム/グリーン×ゴールド/コバルト×オレンジ/コーヒー×カーキ/ネイビー×ティール/ディープブルー×ティール×オレンジ/モスグリーンは回避) === */
+  --berry: #B3245A;       /* ディープベリーローズ: メイン */
+  --rose: #E85D75;       /* ローズ: サブ */
+  --peach: #F4A62A;      /* ピーチオレンジ: アクセント */
+  --berry-deep: #8E1B46;
+  --cream: #FFF7F1;      /* ミルククリーム: 背景 */
+  --card: #FFFFFF;
+  --ink: #331821;
+  --muted: #7A5A66;
+  --warn: #C0392B;
+  --tag-rose: #FCE4EB;
+  --tag-peach: #FDEED3;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(179,36,90,0.10) 0%, rgba(232,93,117,0.10) 45%, rgba(244,166,42,0.12) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+}
+.header-icon { font-size: 6rem; color: var(--berry); animation: fa-bounce 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 36px; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--berry-deep); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--rose); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--berry);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--rose);
+  margin-top: 18px;
+}
+.section-title i { color: var(--peach); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(179,36,90,0.12);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--rose);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(179,36,90,0.22); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--rose); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--berry); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--berry); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.score-badge {
+  display: inline-block; background: var(--berry); color: #fff;
+  border-radius: 12px; padding: 2px 12px; font-weight: bold; font-size: 14px; margin-right: 6px;
+}
+.score-badge.up { background: var(--peach); color: #6B3A00; }
+.badge-line { margin: 6px 0 10px; }
+/* === ふきだし(Yomogiちゃんのつぶやき) === */
+.bubble {
+  position: relative;
+  background: var(--tag-rose);
+  border: 2px dashed var(--rose);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #8E1B46;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--rose);
+}
+.bubble .face { margin-right: 4px; }
+/* === ミニ表 === */
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #F0D3DC; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-rose); color: var(--berry); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #FDF4F7; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-rose); color: var(--berry);
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-peach); color: #8A5A00; }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--berry); color: #FDF0F4; border-radius: 24px;
+}
+.footer a { color: #FFC9A3; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--peach); color: #fff;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.25); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #F2B9CB; }
+/* === アニメーション === */
+@keyframes fa-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 26px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-robot"></i></span>
+    <h1>AIエージェントはなぜ本番環境で壊れるのか？<br>〜 Inngest創業者Tonyが教える「耐久性のある実行」の作り方 〜</h1>
+    <div class="subtitle">「Why AI Agents Break in Production (And How to Make Them Unbreakable)」Cole Medin 対談解説</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i> 2026年12月16日公開 | 🎬 Cole Medin | <a href="https://www.youtube.com/watch?v=doT2Ngir3KA" target="_blank" rel="noopener" style="color:var(--berry-deep);">YouTubeで見る</a></div>
+  </div>
+
+  <div class="section-layout">
+
+    <!-- ================= セクション1: この対談とInngest ================= -->
+    <div class="section-title"><i class="fa-solid fa-microphone-lines"></i> その1: この対談は何の話?</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-handshake"></i></div>
+      <h3><span class="num">1</span>Cole Medin × Inngest創業者Tony Holdstock-Brown</h3>
+      <div class="badge-line"><span class="score-badge up">AIブーム以前からの先行者</span></div>
+      <p>今回の主役は、<b>耐久性のある実行（durable execution）</b>プラットフォーム「<b>Inngest</b>」の創業者Tony Holdstock-Brownさん。驚くべきことに、Inngestを始めたのは<b>AIブームが来る前</b>。GPT-3以前から「オーケストレーションは非常に難しい」という問題に取り組んできた人なんです。</p>
+      <p>作ったのは強力なワークフローエンジンで、<b>イベントを送ると関数が実行され、ステップを処理し、他の事象の発生を待てる</b>もの。しかも複雑なワークフローを<b>わずか5行程度のコード</b>で構築できるんだとか。</p>
+      <div class="bubble"><span class="face">🍓</span>AIが流行る前からこの問題を解いてた人がいるなんて…!</div>
+      <div class="tagline"><span class="tag">Inngest</span><span class="tag acc">durable execution</span><span class="tag">Tony Holdstock-Brown</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-diagram-project"></i></div>
+      <h3><span class="num">2</span>オーケストレーションが今こそ中心課題</h3>
+      <p>ChatGPT登場でAIのコーディング能力が飛躍向上すると、コーディングエージェントに必要な<b>コンテキストを与え、ツールを適切に使わせる「ハーネス（実行基盤）」</b>＝オーケストレーションが不可欠に。現在は<b>状態管理・コンテキスト管理・エージェント間連携・常時稼働エージェントの管理</b>が中心的な課題になっている。</p>
+      <p>レート制限・不安定な動作・ツール呼び出し失敗・応答の途切れへの対策も、このエンジンの仕事。</p>
+      <div class="tagline"><span class="tag">ハーネス</span><span class="tag acc">状態管理</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+      <h3><span class="num">3</span>「耐久性」とは何か（具体例つき）</h3>
+      <p>古典的で分かりやすい例が<b>Instagramへの写真アップロード</b>。写真は裏で多数の処理を走らせ、<b>8通りのサイズにリサイズ</b>したり通知を送ったりする。これらはバックグラウンドで数秒のうちに完了する一連の処理。</p>
+      <p>一方でTonyさんが医療系企業のために作ったワークフローは、<b>治療計画フォームの確認→薬局へ送信→保険関連ステップ</b>と長い依存チェーン。各ステップは<b>「ちょうど1回」だけ実行</b>されねばならず、ステップ間には暗黙の状態が発生する。ところが<b>既存のキューイングシステムは1ジョブ＝1ステップしかモデル化できず、暗黙の状態を持てない</b>——これが最大の難所でした。</p>
+      <div class="tagline"><span class="tag">ちょうど1回</span><span class="tag acc">暗黙の状態</span></div>
+    </div>
+
+    <!-- ================= セクション2: いつ耐久性が必要か ================= -->
+    <div class="section-title"><i class="fa-solid fa-scale-balanced"></i> その2: あなたに耐久性は今必要?</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-laptop-code"></i></div>
+      <h3><span class="num">4</span>ローカルで一人で使うなら: ほぼ不要</h3>
+      <p>Antigravity・Codex・Claude Codeなどのハーネスを使ったことがあれば分かるはず。インターネット切断でモデルがタイムアウトしても<b>単純なループで再試行</b>され、履歴はホームディレクトリのどこかの<b>JSONLファイル</b>に保存される。</p>
+      <p>ローカルマシンなら<b>分散状態を気にする必要がなく</b>、電源が落ちても自分で再試行すればいい。単純な再試行ループで十分なので、オーケストレーションは自分で比較的簡単に管理できます。</p>
+      <div class="tagline"><span class="tag">ローカルは簡単</span><span class="tag acc">JSONL履歴</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+      <h3><span class="num">5</span>製品化・クラウド移行で一気に困難化</h3>
+      <ul>
+        <li>アプリは1つだけで動かさず、<b>ロードバランサー背後で複数稼働</b>。1つが停止しても別の場所で処理を引き継ぐ</li>
+        <li>ユーザーが複数になれば<b>マルチテナンシー対応</b>が必須。ユーザーAのコンテキストがユーザーBに<b>漏れないよう分離</b></li>
+        <li><b>レート制限を遵守</b>し、Aの同時実行数を制限してBのためのトークンやAPI制限を使い切らない</li>
+      </ul>
+      <p>ここから先は「根本的かつ非常に難易度の高いオーケストレーション」の世界。AI以前からの古典的な課題です。</p>
+      <div class="tagline"><span class="tag">マルチテナンシー</span><span class="tag acc">テナント分離</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-flask"></i></div>
+      <h3><span class="num">6</span>試作段階は「作り込みすぎ」にご用心</h3>
+      <p>AI開発は<b>実験の連続</b>。いきなりレート制限や同時実行・状態管理まで作り込んだオーケストレーションを構築すると、<b>肝心のエージェントの解決手法を見極める前にプラットフォーム作りで終わってしまう</b>リスクが。</p>
+      <p>選択肢は2つ: ①オーケストレーションを気にせず後から組み込む、②<b>完全に邪魔にならないオーケストレーションシステムを選んで実験に集中する</b>。多くの人がローカルで試行錯誤した知見を持ってV1/V2で組み込むのが現実的なバランス。</p>
+      <div class="bubble"><span class="face">🧪</span>実験中はシンプルに。システム作りで終わっちゃもったいないもんね…。</div>
+      <div class="tagline"><span class="tag">プロトタイプ優先</span><span class="tag acc">2つの選択肢</span></div>
+    </div>
+
+    <!-- ================= セクション3: step.runと設計思想 ================= -->
+    <div class="section-title"><i class="fa-solid fa-cubes"></i> その3: step.runと「人間のための設計」</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-code"></i></div>
+      <h3><span class="num">7</span>シンプルすぎて業界がコピーした「step.run」API</h3>
+      <div class="badge-line"><span class="score-badge up">5行で複雑ワークフロー</span></div>
+      <p>Inngestが最終的に構築したのは<b>step.run API</b>。<b>LLM呼び出しやツール呼び出しといった副作用を「ステップ」として宣言</b>するものです。「ファイルを修正し、承認を待ち、別のファイルを修正する」といった一連の操作もステップの連なりとして表現できます。</p>
+      <p>このAPIは非常にシンプルで、<b>今では基本的に他のすべての企業がこのAPIをコピーしている</b>——Tonyさんは「それは素晴らしいこと」と肯定。<b>普通のコードのように見える</b>ことが、余計な煩わしさを排除してくれるのです。イベント待ちには<b>step.waitForEvent</b>も用意されています（その6で詳しく！）。</p>
+      <div class="tagline"><span class="tag">step.run</span><span class="tag acc">step.waitForEvent</span><span class="tag">普通のコードっぽく</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-heart"></i></div>
+      <h3><span class="num">8</span>人間のDX＝エージェントのコンテキスト</h3>
+      <p>人間向けに分かりやすくシンプルに設計することは、<b>そのままエージェントにも応用できる</b>というのがTonyさんの発見。Webアプリを設計する時、あちこちでMCPを使っていても<b>ログイン不要</b>なようにAPIを構築しますよね。UI設計で「中身を確認して何が起きているか理解できる」ようにすることも同様。</p>
+      <p>なぜなら<b>それこそがエージェントが状況を理解するために必要な情報</b>だから。<b>人間の認知負荷を下げる＝エージェントに必要なコンテキストを減らす</b>と、ミスも減る。この二つは重ね合わせて考えられるんです。</p>
+      <div class="tagline"><span class="tag">認知負荷⇔コンテキスト</span><span class="tag acc">良いDX設計</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-arrows-split-up-and-left"></i></div>
+      <h3><span class="num">9</span>ABテストがエージェント時代に復権</h3>
+      <p>2026年11月18日のGoogleの投稿でリリースされた<b>「Stitchloops」</b>は、<b>外部の指標を監視し、エージェントを使って反復処理を行い、その指標を改善する</b>もの。2000年代Eコマース時代の<b>Kissmetrics→Mixpanel→Amplitude</b>の系譜を思い出させる、とTonyさん。</p>
+      <p>かつてABテストでサイトのバリエーションを比較したように、今度は<b>ハーネスのモデル・プロンプト・ツールをABテスト</b>し、あらゆる行動の結果をイベントで追跡して「可能な限り優れた仕事」をさせる。オーケストレーションコードこそがモデルの実行を決めるコードなので、まさに管理すべき場所なんです。</p>
+      <div class="bubble"><span class="face">📊</span>ECサイト時代の知恵がエージェントに帰ってきた…歴史は繰り返すね！</div>
+      <div class="tagline"><span class="tag">Stitchloops</span><span class="tag acc">ABテスト</span><span class="tag">Mixpanel/Amplitude</span></div>
+    </div>
+
+    <!-- ================= セクション4: メモリとコンテキスト管理 ================= -->
+    <div class="section-title"><i class="fa-solid fa-brain"></i> その4: オーケストレーション vs エージェントのメモリ</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-clock"></i></div>
+      <h3><span class="num">10</span>短期コンテキストと長期コンテキスト</h3>
+      <p>短期＝<b>セッション内の目標と「今何をすべきか」</b>。寿命が非常に短いのでオーケストレーションにとって簡単な仕事です。長期＝より難しい問題。</p>
+      <p>興味深い観察が2つ: ①2026年後半より前は誰もが「RAGを使え」（グラフRAG等）と言っていた ②ところが<b>過去4ヶ月で世界は「単純なファイルシステムに情報を置き、エージェントがgrepや検索で自分で見つける」方向にシフト</b>。エージェント自身が情報の形を決める——これは<b>「苦い教訓（bitter lesson）」</b>そのもの、作り込みすぎてはいけないんだそうです。</p>
+      <div class="tagline"><span class="tag">短期/長期</span><span class="tag acc">bitter lesson</span><span class="tag">RAG→ファイルシステム</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-sitemap"></i></div>
+      <h3><span class="num">11</span>サブエージェントでコンテキスト汚染を防ぐ</h3>
+      <p>優れたパターンは、<b>長期目標を持つメインエージェントが「コンテキストエージェント」を起動して先回りして情報を収集させる</b>こと。今の会話に不要なコンテキストまで取得して、メインエージェントの処理を汚染したくないから。</p>
+      <p>サブエージェントが調査して<b>要約して親に渡す</b>。長期情報の置き場所は<b>ファイルシステムで十分</b>——しかも<b>S3の共有マウントがあればOK</b>。NVMeのナノ秒アクセスなんて必要ない、シンプルが正義。</p>
+      <div class="tagline"><span class="tag">コンテキスト汚染防止</span><span class="tag acc">S3共有マウント</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-link"></i></div>
+      <h3><span class="num">12</span>オーケストレーション＝LLM同士をつなぐ接着剤</h3>
+      <p>サブエージェントを動かすにもオーケストレーションが必要。<b>コンテキストを収集するオーケストレーションがなければ、LLMに一発で完璧な回答を求めることになる＝もうAGI（汎用人工知能）の領域</b>だ、とTonyさんは切り裂きます。</p>
+      <p>コンテキストを調整し再帰的なツール呼び出しを機能させるには接着剤が不可欠。ただし留意点も: <b>ここ半年で、過剰なエンジニアリングよりも優れたモデルが自律的に判断する方が勝るケースが増えている</b>。</p>
+      <div class="bubble"><span class="face">✨</span>一発で完璧な回答を求めるのはAGI待ちって、言い得て妙だなぁ…！</div>
+      <div class="tagline"><span class="tag">接着剤</span><span class="tag acc">AGI領域</span></div>
+    </div>
+
+    <!-- ================= セクション5: トークンと評価 ================= -->
+    <div class="section-title"><i class="fa-solid fa-gauge-high"></i> その5: トークン管理と「評価」の正体</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-coins"></i></div>
+      <h3><span class="num">13</span>監視の仕方でトークン消費が劇的に変わる</h3>
+      <table class="mini">
+        <tr><th>項目</th><th>親LLMが直接監視</th><th>オーケストレーションエンジン経由</th></tr>
+        <tr><td>仕組み</td><td>親セッションがサブエージェントの様子をLLM呼び出しで見続ける</td><td>エンジン側でイベント/進捗を機械的に追跡</td></tr>
+        <tr><td>コスト</td><td>30万トークンの蓄積コンテキスト＋KVキャッシュで、確認のたびに消費が膨らむ</td><td>「進捗あった？」の確認にトークンを使わない</td></tr>
+        <tr><td>限度</td><td>Claudeでサブ10個を監視すると<b>5時間制限があっという間</b>に消える</td><td>サブ5個でも週次/日次の使用量はほぼ増えない</td></tr>
+      </table>
+      <p>実際の比較として、<b>GoogleのAntigravityとClaude Codeのトークン使用量の違いは凄まじい</b>とのこと（モデルの違いだけでは説明できない差）。高性能モデルほど高価になる今、<b>AI支出を抑えたい企業ほど効率的なオーケストレーションエンジンに関心を示す</b>傾向があります。Neonなどのツールも本当に良くなった、と補足も。</p>
+      <div class="tagline"><span class="tag">5時間制限</span><span class="tag acc">KVキャッシュ</span><span class="tag">Antigravity vs Claude Code</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-vials"></i></div>
+      <h3><span class="num">14</span>評価（evals）は「エージェントのユニットテスト」</h3>
+      <p>「Evals are just unit tests for your agents（評価はエージェントに対するユニットテストに過ぎない）」がTonyさんのスタンス。テストケースで明らかな失敗を防ぐ重要な存在だけれど、<b>非決定的なシステムに決定的なユニットテストには限界がある</b>。</p>
+      <p>本番で本当に必要なのは<b>本番メトリクス・カウンター・ヒストグラム・イベント・アラート</b>——それこそゴールドスタンダード。歴史は証明していて、<b>2009年のJUnit→2012年頃のMochaの爆発的普及→NewRelicやDatadogのような本番監視への移行</b>、SoundCloudがPrometheusを構築したのもその後。<b>同じことが今エージェントシステムで起きている</b>。</p>
+      <div class="tagline"><span class="tag">evals=ユニットテスト</span><span class="tag acc">JUnit→Datadog→Prometheus</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-ranking-star"></i></div>
+      <h3><span class="num">15</span>アウトカム・スコアリング: 成功は0〜1の間</h3>
+      <p>従来のワークフローは「成功/失敗」のバイナリで、500エラーなら再試行すれば済んだ。でもエージェントは<b>コード上は200 OKで「成功」に見えても、レスポンス内容がユーザーのニーズを満たしているかは別問題</b>。だから<b>実行・セッション単位で結果・ステータス・メタデータを追跡</b>する「アウトカム・スコアリング」が必要。</p>
+      <p>判定には<b>現実世界のイベント</b>を使う: PRがマージされたか？コードレビューで承認されたか？監視は<b>最大365日後</b>でもOK。人間のレビューに2週間かかるなら、フィードバックも2〜8週間後に届く。<b>シグナルがないこと自体も重要</b>——5つ薦めた製品が4日以内に買われなかったら低評価、PRが60日マージされなければ「そもそも重要なPRじゃなかった」とタイムアウトを設けるべき。</p>
+      <div class="bubble"><span class="face">⭐</span>「1点満点中0.5点」みたいな中間評価ができるのが面白い…！</div>
+      <div class="tagline"><span class="tag">0〜1のスコア</span><span class="tag acc">365日監視</span><span class="tag">タイムアウト設計</span></div>
+    </div>
+
+    <!-- ================= セクション6: 実装方法とチェックリスト ================= -->
+    <div class="section-title"><i class="fa-solid fa-list-check"></i> その6: 実装の仕組みと本番チェックリスト</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-bolt"></i></div>
+      <h3><span class="num">16</span>Goの「defer」みたいに: 待つ間コストゼロ</h3>
+      <p>監視の仕組みは<b>作業量を最小化するイベント駆動</b>。PlanetScaleのメンバーも言うように<b>「何もしないことが最も安い」</b>。1時間ごと・1日ごとのポーリングは非効率で、現実世界で何か起きた<b>瞬間に通知を受けて処理を開始</b>する方が優れています。</p>
+      <p>イメージはGo言語の<b>「defer」</b>。エージェント実行時にイベント監視の遅延関数をスケジュールし、<b>step.waitForEvent</b>でGitHubのコードレビュー通過やPRマージを待つ。<b>関数はその場で停止し、コンピューティングリソースは一切消費ゼロ</b>。イベント受信の瞬間に再開して中断箇所から続き、PR番号を照合して親セッションにスコアを付けられます。標準で組み込み、たった3ステップ。</p>
+      <div class="tagline"><span class="tag">イベント駆動</span><span class="tag acc">計算コストゼロ</span><span class="tag">PlanetScaleの格言</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+      <h3><span class="num">17</span>エージェントに持たせる「3つのスキル」</h3>
+      <ul>
+        <li><b>① 結果の追跡</b>: イベントライブラリ/カタログに基づき「何を重視すべきか、どれが成功・失敗の指標か」をエージェント自身に定義させる（ハードコーディング禁止！）</li>
+        <li><b>② 自己評価と自己改善</b>: 良し悪し・中間（0〜1）を検証。バッドケースでは「何が間違っていたか」をエージェント自身に問えば、ゴールドケースのオンラインデータセットが育ち自己改善する</li>
+        <li><b>③ ABテスト</b>: 改善を全ユーザーの100%に適用せず、1%や5%への展開、50対50分割で品質維持・向上を統計的に保証</li>
+      </ul>
+      <p>「再帰的自己改善（RSI）」などの小難しい用語を振り回す人もいるけれど、中身は<b>2009年当時のエージェント版と同じエンジニアリング</b>で十分。エージェントは自ら改善していく、とTonyさん。</p>
+      <div class="tagline"><span class="tag">3スキル</span><span class="tag acc">RSIは小難しくない</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-clipboard-check"></i></div>
+      <h3><span class="num">18</span>まとめ: 本番エージェントの5項目チェックリスト</h3>
+      <table class="mini">
+        <tr><th>#</th><th>備えるべき要素</th><th>ポイント</th></tr>
+        <tr><td>①</td><td>耐久性のある実行（キュー/ワークフロー）</td><td>ステップ1→2→3と進む基盤。各ステップは「ちょうど1回」</td></tr>
+        <tr><td>②</td><td>エージェント間通信のオーケストレーション</td><td>複雑なコンテキスト管理や長期タスク・常時稼働エージェントに強い</td></tr>
+        <tr><td>③</td><td>オーケストレーションの可観測性</td><td>単なるLLM可観測性ツールではエージェント間のコンテキスト/状態や非LLMツール呼び出しを追跡しきれない</td></tr>
+        <tr><td>④</td><td>セッションへのスコア付け</td><td>親実行＋子エージェント＋全メッセージを含むセッション単位で成果を追跡</td></tr>
+        <tr><td>⑤</td><td>ABテストの要素</td><td>成果と履歴を追跡できれば自己改善もエージェント自身で可能に</td></tr>
+      </table>
+      <p>Coleさんの締め: <b>ローカルでのユニットテスト的評価と「感覚」だけでは不十分</b>。自分にとって良くても、ユーザー全員が本番で同じように使うとは限らない。メモリもABテストも<b>シンプルさが常に勝つ</b>——それがこの対談を貫く一貫したメッセージでした。</p>
+      <div class="bubble"><span class="face">🏁</span>「壊れないエージェント」の鍵は、結局シンプルさと追跡だったんだね…！</div>
+      <div class="tagline"><span class="tag">チェックリスト5項目</span><span class="tag acc">Cole Medin</span><span class="tag">Inngest</span></div>
+    </div>
+
+  </div><!-- /section-layout -->
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <h2><i class="fa-brands fa-youtube" style="color:#FFC9A3;"></i> 動画で詳しく!</h2>
+    <p>Cole Medin「Why AI Agents Break in Production (And How to Make Them Unbreakable)」 feat. Tony Holdstock-Brown（Inngest）</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=doT2Ngir3KA" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> YouTubeで視聴する</a>
+    <div><small>動画URL: <a href="https://www.youtube.com/watch?v=doT2Ngir3KA" target="_blank" rel="noopener">https://www.youtube.com/watch?v=doT2Ngir3KA</a></small></div>
+    <div style="margin-top:10px;"><small>📄 本インフォグラフィックは動画内容を要約・整理したものです。API詳細や実装例は動画本編をご確認ください。</small></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  cards.forEach(function (c) { observer.observe(c); });
+})();
+</script>
+</body>
+</html>

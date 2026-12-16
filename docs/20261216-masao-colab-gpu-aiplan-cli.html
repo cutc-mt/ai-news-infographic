@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Google AIプランに毎月付くColabのGPU枠！借りて返すまでを実演解説 | まさおAIじっくり解説ch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: 森のゲートウェイ(フォレストグリーン×レモンイエロー)。(既存の深海ブルー×タンジェリン・シグナルブルー×アンバー・ネイビー×ミント・ティール×ゴールド等は回避) === */
+  --pine: #1E5A3C;        /* 深い森の緑: メイン */
+  --moss: #4C9F70;        /* 苔グリーン: サブ */
+  --lemon: #FFD166;       /* レモンイエロー: アクセント */
+  --lemon-deep: #A87B00;
+  --paper: #F3F8F1;       /* ペーパーグリーン: 背景 */
+  --card: #FFFFFF;
+  --ink: #1F2A22;
+  --muted: #5C6B5F;
+  --warn: #B3402E;
+  --tag-green: #E2F0E4;
+  --tag-lemon: #FFF3D1;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(30,90,60,0.10) 0%, rgba(76,159,112,0.12) 45%, rgba(255,209,102,0.16) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+}
+.header-icon { font-size: 6rem; color: var(--pine); animation: fa-bounce 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 36px; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--lemon-deep); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--moss); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 26px;
+  color: var(--pine);
+  border-left: 8px solid var(--lemon);
+  padding-left: 14px;
+  margin: 30px 0 6px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-title i { color: var(--moss); }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(30,90,60,0.12);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--moss);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(30,90,60,0.22); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--moss); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--pine); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--pine); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.score-badge {
+  display: inline-block; background: var(--pine); color: #fff;
+  border-radius: 12px; padding: 2px 12px; font-weight: bold; font-size: 14px; margin-right: 6px;
+}
+.score-badge.up { background: var(--moss); }
+.score-badge.down { background: var(--warn); }
+.badge-line { margin: 6px 0 10px; }
+/* === ふきだし(ゆるいツッコミ) === */
+.bubble {
+  position: relative;
+  background: var(--tag-lemon);
+  border: 2px dashed var(--lemon);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #6B5210;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--lemon);
+}
+.bubble .face { margin-right: 4px; }
+/* === ミニ表 === */
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #D5E3D7; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-green); color: var(--pine); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #F6FBF6; }
+/* === コマンド表示 === */
+.cmd {
+  font-family: monospace; background: #23372B; color: #E7F6DC;
+  border-radius: 8px; padding: 4px 10px; font-size: 13px; display: block; margin: 4px 0;
+}
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-green); color: var(--pine);
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-lemon); color: var(--lemon-deep); }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--pine); color: #EAF6EE; border-radius: 24px;
+}
+.footer a { color: #FFE08A; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--lemon); color: #1F2A22;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.25); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #AFD4BC; }
+/* === アニメーション === */
+@keyframes fa-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 26px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-microchip"></i></span>
+    <h1>【知らないと損】Google AIプランに毎月付く『Colab』のGPU枠！<br>〜 ターミナルから借りて返すまでを実演解説 〜</h1>
+    <div class="subtitle">まさおAIじっくり解説ch | AI Pro / Ultra契約の「計算ユニット」をColab CLIで使い倒す</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i> 2026年12月16日公開 | 🎬 まさおAIじっくり解説ch</div>
+  </div>
+
+  <div class="section-layout">
+
+    <!-- ================= セクション1: 付いてくるGPU枠の正体 ================= -->
+    <div class="section-title"><i class="fa-solid fa-gift"></i> その1: 契約にこっそり付いてくるGPU枠</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-layer-group"></i></div>
+      <h3><span class="num">1</span>AI Pro / Ultra契約に「計算ユニット」が毎月付く</h3>
+      <div class="badge-line"><span class="score-badge up">月50〜2,000ユニット</span></div>
+      <p>AntigravityやGemini 4 Neonの勢いに惹かれてGoogleのAI ProやUltraを契約している人、多いはず。実はその契約には<b>Google Colabの「計算ユニット」</b>というGPUを借りるためのリソースが毎月付いてきます。使わなくても翌月に繰り越されず消えていくので、<b>契約しているのに使わないと損</b>という話です。</p>
+      <ul>
+        <li>Antigravityとは別の、開発・3D・画像生成向けの枠</li>
+        <li>手元のGPUが足りない作業を外に任せられる</li>
+      </ul>
+      <div class="bubble"><span class="face">🌲</span>「契約の特典」なのに存在を知らずに放置してる人、結構いそうだよ…。</div>
+      <div class="tagline"><span class="tag">Google AIプラン</span><span class="tag acc">計算ユニット</span><span class="tag">Colab</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-regular fa-calendar-check"></i></div>
+      <h3><span class="num">2</span>2026年9月から公式特典に</h3>
+      <p>ColabがGoogle AIプランの特典に入ったのは<b>2026年9月</b>。こっそり大きいニュースだったのに、あまり話題にならなかったとまさおさん。公式FAQにも「有料のGoogle AIプランに入ると毎月計算ユニットが付く」と明記されていて、正式な特典です。</p>
+      <div class="tagline"><span class="tag">2026年9月</span><span class="tag acc">公式特典</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-coins"></i></div>
+      <h3><span class="num">3</span>プランごとのユニット数</h3>
+      <table class="mini">
+        <tr><th>プラン</th><th>毎月のユニット</th></tr>
+        <tr><td>AIプラス(月725円)</td><td>50</td></tr>
+        <tr><td>AI Pro</td><td>200</td></tr>
+        <tr><td>ウルトラ5倍(月1万4,500円)</td><td><b>1,000</b></td></tr>
+        <tr><td>ウルトラ20</td><td>2,000</td></tr>
+      </table>
+      <div class="bubble"><span class="face">💰</span>プランを上げるほどGPUに強くなる、という設計なんだね〜。</div>
+      <div class="tagline"><span class="tag">月50〜2,000</span><span class="tag acc">プランで変動</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+      <h3><span class="num">4</span>買い切りで買うとどれくらいの価値?</h3>
+      <p>Colabの使い切りユニットは<b>100ユニットでおよそ1,179円</b>。つまりウルトラ5倍プランでもらえる1,000ユニットは<b>約1万1,790円分</b>に相当します。月1万4,500円のサブスクでGeminiやAntigravityまで付いてくるのに、GPU枠だけで1万円超え分が毎月補充される計算。</p>
+      <div class="bubble"><span class="face">🧮</span>使わなければゼロ円分。使えば実質1万円以上お得、差がすごい…。</div>
+      <div class="tagline"><span class="tag">100ユニット≒1,179円</span><span class="tag acc">1,000ユニット≒1万1,790円分</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-list-check"></i></div>
+      <h3><span class="num">5</span>特典が付く条件</h3>
+      <p>誰にでも付くわけではなく、次の条件があります。</p>
+      <ul>
+        <li>無料体験期間中は対象外</li>
+        <li>18歳以上</li>
+        <li>個人のGoogleアカウントであること</li>
+        <li>Colab有料版を提供している国に在住(日本はOK)</li>
+      </ul>
+      <div class="tagline"><span class="tag">個人アカウント</span><span class="tag acc">体験中は対象外</span></div>
+    </div>
+
+    <!-- ================= セクション2: Colab CLIで借りて返す ================= -->
+    <div class="section-title"><i class="fa-solid fa-terminal"></i> その2: Colab CLIで借りて返す</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-keyboard"></i></div>
+      <h3><span class="num">6</span>結論: Colab CLIでターミナルから使える</h3>
+      <div class="badge-line"><span class="score-badge up">Google公式ツール</span></div>
+      <p>このユニット、実は<b>Google公式のColab CLI</b>でターミナルから直接使えます。公式リポジトリは2026年4月17日に作成され、対応OSは<b>LinuxとmacOS</b>(動画内リサーチは12月8日時点)。</p>
+      <span class="cmd">$ colab version</span>
+      <span class="cmd">$ colab usage   … 残ユニットを確認</span>
+      <span class="cmd">$ colab new gpu … GPUを借りる</span>
+      <span class="cmd">$ colab exec    … スクリプトを実行</span>
+      <div class="bubble"><span class="face">🖥️</span>ブラウザのノートブックを開かず、いつものターミナルの流れのまま使えるのが大きい!</div>
+      <div class="tagline"><span class="tag">Colab CLI</span><span class="tag acc">Linux / macOS</span><span class="tag">Google公式</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-list-ol"></i></div>
+      <h3><span class="num">7</span>覚えるのは4つの動きだけ</h3>
+      <p>コマンドは色々あるけれど、押さえるべきはこの4つ。</p>
+      <ul>
+        <li><b>確認</b>: 残りユニットを見る</li>
+        <li><b>借りる</b>: GPUセッションを作る</li>
+        <li><b>動かす</b>: スクリプトを実行</li>
+        <li><b>返す</b>: セッションを解放</li>
+      </ul>
+      <p>さらに「借りて・動かして・返す」を<b>1行で済ませるパターン</b>もあり、これも実演されています。</p>
+      <div class="tagline"><span class="tag">4つの動き</span><span class="tag acc">1行パターンあり</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-server"></i></div>
+      <h3><span class="num">8</span>借りられるGPUの種類</h3>
+      <table class="mini">
+        <tr><th>GPU</th><th>位置づけ</th></tr>
+        <tr><td>T4</td><td>公式で「無料枠の標準」とされる</td></tr>
+        <tr><td>L4</td><td>上位GPU(まさおさんの環境で借用可)</td></tr>
+        <tr><td>G4 / A100 / H100</td><td>より上位。どれが取れるかはプラン次第とヘルプに記載</td></tr>
+      </table>
+      <p>「T4が使えること自体」は契約由来ではない点に注意。Googleの説明は「契約すると上位GPUを<b>使いやすく、長く動かせる</b>」という形です。</p>
+      <div class="tagline"><span class="tag">T4(標準)</span><span class="tag acc">L4(上位)</span><span class="tag">A100 / H100</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-robot"></i></div>
+      <h3><span class="num">9</span>Claude Code / Codexにも使わせられる</h3>
+      <p>Colabには<b>「Colabスキル」</b>という手引きが存在し、それを入れておけば<b>Claude CodeやCodexのようなエージェントがCLI経由でGPUを借りて実行してくれます</b>。「Colabで何かして」と頼むと、T4のセッションを作って実行するところまで自動。裏側の仕組みは抽象化されていて、強力なGPUが手元にない人ほど恩恵が大きい構図です。</p>
+      <div class="bubble"><span class="face">🤖</span>エージェントが勝手にクラウドのGPUを借りて仕事してくれる時代…!</div>
+      <div class="tagline"><span class="tag">Claude Code</span><span class="tag">Codex</span><span class="tag acc">Colabスキル</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+      <h3><span class="num">10</span>返し忘れるとユニットが減り続ける</h3>
+      <div class="badge-line"><span class="score-badge down">要注意</span></div>
+      <p>GPUを借りている間は<b>何もしていなくてもユニットが減り続けます</b>。つまり借りっぱなし・返し忘れはじわじわ損。CLIには「借りたら返す」を忘れずに。ただしCLI自体が自動で別のGPUへ切り替えてくれたりはしないので、その辺りは自分で管理する必要があります。</p>
+      <div class="bubble"><span class="face">⏳</span>「借りたら返す」だけは絶対、だよ。放置すると残高が溶けていくから…。</div>
+      <div class="tagline"><span class="tag">返し忘れ注意</span><span class="tag acc">アイドルでも消費</span></div>
+    </div>
+
+    <!-- ================= セクション3: 実演 ================= -->
+    <div class="section-title"><i class="fa-solid fa-play"></i> その3: 借りて返すまでの実演</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-gauge-high"></i></div>
+      <h3><span class="num">11</span>実演: 残高確認とL4を借りて返す</h3>
+      <p>まず<code>colab</code>のバージョン確認 → <b>colab usage</b>で残りコンピュータリソースと使用率を表示。続いて上位GPUの<b>L4を借りて、一通り確認したら返す</b>という流れが実演されました。セッション一覧(アクティブセッション)もコマンドで確認できます。</p>
+      <div class="tagline"><span class="tag">colab usage</span><span class="tag acc">L4借用実演</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+      <h3><span class="num">12</span>実演: Claude Codeに任せてみる</h3>
+      <p>いよいよ<b>Claude Codeに「Colabで何かして」と丸投げ</b>。するとClaude CodeがCLIを活用し、<b>T4のセッションを作って1回実行する</b>ところまで自動で進行。「今CLIを使ってやっています」という形で、エージェント側でリソースを操作できる様子が示されました。</p>
+      <div class="bubble"><span class="face">✨</span>指示1つでGPUセッションまで立ってるの、普通に未来だ…。</div>
+      <div class="tagline"><span class="tag">丸投げ実演</span><span class="tag acc">T4セッション自動作成</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-image"></i></div>
+      <h3><span class="num">13</span>実演: T4で画像を4枚生成</h3>
+      <p>具体的な使用例として、<b>SDXL base 1.0</b>で画像を生成。セッションを立ててcolab execでスクリプトを実行し、生成物をダウンロード。<b>1枚あたり30〜40秒</b>で、合計4枚の画像をクラウドのT4で作りました。</p>
+      <ul>
+        <li>用途の例: 動画生成・3D・オープンモデルの実行</li>
+        <li>手元のGPUを占有せずに済む</li>
+      </ul>
+      <div class="tagline"><span class="tag">SDXL base 1.0</span><span class="tag acc">1枚30〜40秒×4枚</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-battery-half"></i></div>
+      <h3><span class="num">14</span>デモで減ったユニットはわずか</h3>
+      <div class="badge-line"><span class="score-badge up">消費わずか</span></div>
+      <p>動画内の数々のデモを一通りこなしても、ウルトラ5倍プランの残高は<b>ごくわずかしか減りませんでした</b>。1,000ユニットでこの使い方ならかなり余裕があり、ウルトラ20なら2,000ユニット分使い切るのも大変、という感覚です。</p>
+      <div class="tagline"><span class="tag">消費わずか</span><span class="tag acc">1,000ユニットで余裕</span></div>
+    </div>
+
+    <!-- ================= セクション4: 注意とまとめ ================= -->
+    <div class="section-title"><i class="fa-solid fa-lightbulb"></i> その4: 注意点とまとめ</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3><span class="num">15</span>GPUはいつでも借りられるわけではない</h3>
+      <div class="badge-line"><span class="score-badge down">制約</span></div>
+      <p>借りたいGPUをいつでも取れるとは限りません。まさおさん自身、<b>A100を頼んだら契約なしのアカウントではすぐ断られたり、3分待っても借りられない</b>こともあったそう。CLIは代替GPUへの自動切り替えもしてくれないため、空き状況を頭に入れて動かす必要があります。</p>
+      <div class="bubble"><span class="face">⚠️</span>「貸し出し中」のGPUもあるんだね。欲しい時にあるとは限らない…。</div>
+      <div class="tagline"><span class="tag">A100は断られることも</span><span class="tag acc">自動代替なし</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-code-compare"></i></div>
+      <h3><span class="num">16</span>GPUだけが目的ならColab Proとも比較</h3>
+      <p>GPU目当てだけなら、<b>買い切りのColab Pro(100ユニット約1,179円)</b>と比較するのも一つの選択肢。一方、Antigravityを中心にGoogle AIプラン自体を使っている人にとっては、特典のユニットは実質おまけで付いてくる枠なので、状況に応じて比較して選びましょう。</p>
+      <div class="tagline"><span class="tag">Colab Pro</span><span class="tag acc">使い分け推奨</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-circle-question"></i></div>
+      <h3><span class="num">17</span>なぜ使われないままになりやすい?</h3>
+      <p>まさおさんの分析: Colabは<b>ブラウザで開くノートブック</b>だから。普段ターミナルでClaude CodeやCodexを動かしている人からすると、わざわざブラウザを開いてセルにコードを貼る流れは<b>作業の流れが切れてしまう</b>。だからこそCLIの存在を知っているかどうかが分かれ目で、今回の動画を作った理由でもあります。</p>
+      <div class="tagline"><span class="tag">ノートブック分断</span><span class="tag acc">CLIが解決</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-mountain-sun"></i></div>
+      <h3><span class="num">18</span>まとめ: 手元で足りないときの外注先に</h3>
+      <p>コンピュータリソースは自分の仕事の限界を決める要素の一つ。M5ウルトラの512GBを何台も持つような富豪は別として、現実的にはMacBook Air + Mac mini / Studioの構成でパンパンに作業させていると、GPUが必要なタスクが立ち往生します。</p>
+      <p>そんなとき、<b>「画像生成はColabにやらせよう」という選択肢</b>を持っておけるのがこの特典の価値。借りる・動かす・返すの4つの動きだけ覚えて、月々のユニットを使い切らずに捨てている状態から卒業しましょう、という締めくくりでした。</p>
+      <div class="bubble"><span class="face">🎄</span>12月23日20時から視聴者限定の無料勉強会も開催予定だって。詳細は動画の概要欄でチェック!</div>
+      <div class="tagline"><span class="tag">外注先としてのColab</span><span class="tag acc">借りて返す</span><span class="tag">まさおAIじっくり解説ch</span><span class="tag">2026-12-16</span></div>
+    </div>
+
+  </div><!-- /section-layout -->
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <h2><i class="fa-brands fa-youtube" style="color:#FF4444;"></i> 動画で詳しく!</h2>
+    <p>まさおAIじっくり解説ch「【知らないと損】Google AIプランに毎月付く『Colab』のGPU枠！借りて返すまでを実演解説」</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=5-NSXKoIsVk" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> YouTubeで視聴する</a>
+    <div><small>動画URL: <a href="https://www.youtube.com/watch?v=5-NSXKoIsVk" target="_blank" rel="noopener">https://www.youtube.com/watch?v=5-NSXKoIsVk</a></small></div>
+    <div style="margin-top:10px;"><small>📄 本インフォグラフィックは動画内容を要約・整理したものです。コマンドの詳細やプラン条件は動画本編および概要欄の公式リンクをご確認ください。</small></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  cards.forEach(function (c) { observer.observe(c); });
+})();
+</script>
+</body>
+</html>

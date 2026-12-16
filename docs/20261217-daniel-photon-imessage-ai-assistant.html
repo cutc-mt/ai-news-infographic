@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iMessageの中にAIアシスタントを作る — Photon 2.0 | Daniel | Tech &amp; Data | Macも脱獄も不要の実装術</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: キャラメルブラウン × ミントグリーン × アイボリー (既存のオレンジ×ティール・ロイヤルブルー×レッド・ナイトネイビー×アクア×コーラル・ディープパープル×アンバー・エメラルド×ハニー・コバルト×サンバースト・サクラ×ピーチ×ベリー・ラベンダー×ラズベリー・ディープフォレスト×マスタード・ローズクォーツ×ディープティール・ずんだグリーン×さくらピンクは回避) === */
+  --caramel: #B07A45;      /* キャラメルブラウン: メイン */
+  --mint: #4FB99B;         /* ミントグリーン: サブ */
+  --cocoa: #8A5A2E;
+  --ivory: #FBF7F0;        /* アイボリー: 背景 */
+  --card: #FFFFFF;
+  --ink: #35302A;
+  --muted: #736B5E;
+  --tag-caramel: #F5E9DA;
+  --tag-mint: #DDF2EC;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--ivory);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(176,122,69,0.12) 0%, rgba(79,185,155,0.10) 50%, rgba(176,122,69,0.08) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+}
+.header-icon { font-size: 6rem; color: var(--caramel); animation: fa-bounce 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 34px; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--cocoa); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--mint); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--cocoa);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--mint);
+  margin-top: 18px;
+}
+.section-title i { color: var(--mint); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(176,122,69,0.14);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--mint);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(176,122,69,0.24); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--caramel); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--cocoa); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--caramel); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.score-badge {
+  display: inline-block; background: var(--caramel); color: #fff;
+  border-radius: 12px; padding: 2px 12px; font-weight: bold; font-size: 14px; margin-right: 6px;
+}
+.score-badge.up { background: var(--mint); }
+.score-badge.acc { background: var(--tag-caramel); color: #7A4E22; }
+.badge-line { margin: 6px 0 10px; }
+/* === ふきだし(よもぎちゃんのつぶやき) === */
+.bubble {
+  position: relative;
+  background: var(--tag-mint);
+  border: 2px dashed var(--mint);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #2E6B5C;
+}
+.bubble.yomogi {
+  background: var(--tag-caramel);
+  border: 2px dashed var(--caramel);
+  color: #7A4E22;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--mint);
+}
+.bubble.yomogi::before { border-bottom-color: var(--caramel); }
+.bubble .face { margin-right: 4px; }
+/* === ミニ表 === */
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #D8CBB6; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-caramel); color: var(--cocoa); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #F8F3EA; }
+table.mini td.hl { color: #2E6B5C; font-weight: bold; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-mint); color: #2E6B5C;
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-caramel); color: #7A4E22; }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--cocoa); color: #F5EEE3; border-radius: 24px;
+}
+.footer a { color: #B8E4D7; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--mint); color: #1F4A3F;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.25); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #E0CBB3; }
+/* === アニメーション === */
+@keyframes fa-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-comment-dots"></i></span>
+    <h1>iMessageの中にAIアシスタントを住ませる方法<br>〜 Photon 2.0ならMacも脱獄も常時稼働機も不要 〜</h1>
+    <div class="subtitle">「Photon 2026 - I Built an AI Personal Assistant Inside iMessage」Daniel | Tech &amp; Data 解説 — 専用番号を持つAI個人アシスタントを実機iPhoneからテスト</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i> 2026年12月16日公開 | 🎥 Daniel | Tech &amp; Data(@daniel-dann) | <a href="https://www.youtube.com/watch?v=akTA1VBlycM" target="_blank" rel="noopener" style="color:var(--cocoa);">YouTubeで見る</a></div>
+  </div>
+
+  <div class="section-layout">
+
+    <!-- ================= セクション1: iMessage×AIエージェントの課題 ================= -->
+    <div class="section-title"><i class="fa-solid fa-circle-info"></i> その1: iMessage×AIエージェント、これまでの課題</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-bolt"></i></div>
+      <h3><span class="num">1</span>Photon 2.0 — AIエージェントをメッセージアプリにつなぐプラットフォーム</h3>
+      <div class="badge-line"><span class="score-badge acc">iMessage対応</span><span class="score-badge">WhatsApp・Telegram・SMS・メール・音声</span><span class="score-badge up">追加ハードウェア不要</span></div>
+      <p>動画の主役は<b>Photon</b>。AIエージェントを<b>iMessage、WhatsApp、Telegram、SMS、メール、音声</b>につなぐプラットフォームで、人が<b>すでに使っているアプリ</b>からエージェントに話しかけられるようにします。</p>
+      <p>動画ではそのiMessage連携を使い、<b>専用の電話番号を持つAI個人アシスタント</b>をiMessageの中に作る実装を最初から最後まで見せてくれます。</p>
+      <div class="bubble yomogi"><span class="face">🌿</span>「AIと話すために新しいアプリを入れる」時代は終わりなのね。いつものメッセージアプリのままなの。</div>
+      <div class="tagline"><span class="tag">Photon 2.0</span><span class="tag acc">6つのチャネル</span><span class="tag">iMessage連携</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3><span class="num">2</span>従来の課題: Apple製ハードウェアが必須だった</h3>
+      <p>iMessageにAIエージェントを参加させるには、通常は<b>会話に加わる前の段階で、追加のApple製ハードウェア</b>が必要でした。つまりエージェントを動かすためのMacをもう1台用意するような話です。</p>
+      <p>これが個人で気軽に試すうえでの<b>一番高い壁</b>だったわけですね。</p>
+      <div class="tagline"><span class="tag">Mac追加購入</span><span class="tag acc">常時稼働が必要</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-route"></i></div>
+      <h3><span class="num">3</span>この動画の取り組み方: 専用番号でiMessageに直接住む</h3>
+      <p>Daniel氏は別のアプローチを取ります。<b>AIアシスタントが自分専用の番号を持ち、iMessageの中に直接住む</b>構成。Photon経由でつなぎ、実機iPhoneから実際にメッセージを送って動作を確かめます。</p>
+      <p>必要なのは<b>Macも脱獄(ジェイルブレイク)も常時稼働デバイスもなし</b>。<b>プロジェクト・APIキー・少しのコード</b>だけです。</p>
+      <div class="bubble"><span class="face">📱</span>持っているiPhone1台で送信テストまで完結するのが画期的な点よ。</div>
+      <div class="tagline"><span class="tag">専用番号</span><span class="tag acc">脱獄不要</span><span class="tag">APIキー+少しのコード</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-plug"></i></div>
+      <h3><span class="num">4</span>好きなLLMを選べる: ChatGPT・Claude・自作モデル</h3>
+      <p>アシスタントの頭脳は選び放題。<b>ChatGPT、Claude、または自分のモデル</b>をiMessageにつなげられます。</p>
+      <p>メッセージの受け口(Photon)と、考える部分(LLM)が<b>分離している</b>ので、あとでモデルを差し替えるのも自由です。</p>
+      <div class="tagline"><span class="tag">ChatGPT</span><span class="tag acc">Claude</span><span class="tag">自作モデル</span></div>
+    </div>
+
+    <!-- ================= セクション2: エージェントに専用番号を ================= -->
+    <div class="section-title"><i class="fa-solid fa-phone"></i> その2: エージェントに「自分の番号」を持たせる</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-sim-card"></i></div>
+      <h3><span class="num">5</span>共有回線(Shared line) — 最速で試せる方式</h3>
+      <p>Photonの公式ドキュメントによると、共有回線は<b>最も手早く試せる</b>方法。自分がメッセージを送る電話番号(またはメール)を登録すると、Photonが<b>共有プールから番号を1つ割り当て</b>てくれます。</p>
+      <p>その番号が<b>エージェントの番号</b>。iPhoneのメッセージアプリで新しい会話を開き、「hi」など何か送れば、そのメッセージが<b>自分のプロジェクトに届く</b>仕組みです。</p>
+      <table class="mini">
+        <tr><th>手順</th><th>内容</th></tr>
+        <tr><td>1. 登録</td><td>自分の送信元番号/メールを追加</td></tr>
+        <tr><td>2. 割当</td><td>Photonが共有プールから番号を割当</td></tr>
+        <tr><td class="hl">3. 送信</td><td class="hl">エージェントの番号にiMessageで送る</td></tr>
+        <tr><td>4. 確認</td><td>ダッシュボードに「メッセージ受信」と表示</td></tr>
+      </table>
+      <div class="tagline"><span class="tag">Shared line</span><span class="tag acc">共有プール</span><span class="tag">送信で完結</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-circle-dot"></i></div>
+      <h3><span class="num">6</span>青い吹き出しで送る — SMSではなくiMessage</h3>
+      <p>エージェントの番号に送るときは、必ず<b>iMessage(青い吹き出し)として送信</b>できていること。SMS(緑の吹き出し)だと届きません。</p>
+      <p>うまくいかない時は、登録した番号と<b>iPhoneの「送信と受信」設定が一致しているか</b>、iMessageがオンかを確認します。</p>
+      <div class="bubble"><span class="face">🔵</span>緑の吹き出しで送って「届かない!」と焦るのが一番あるあるなのよ。まず色を確認ね。</div>
+      <div class="tagline"><span class="tag">青吹き出し= iMessage</span><span class="tag acc">SMSは対象外</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-list-ul"></i></div>
+      <h3><span class="num">7</span>共有回線の3つのルール</h3>
+      <ul>
+        <li><b>登録した人だけ</b>が届く: 話しかける人を1人ずつ追加</li>
+        <li><b>相手が先に送信</b>: エージェントから先に話しかけられない(スパム対策)</li>
+        <li><b>1対1会話向け</b>: グループチャットと通話は非対応</li>
+      </ul>
+      <p>自分名義の番号・グループ参加・通話が欲しい場合は<b>専用回線(Dedicated line)</b>への移行が必要です。</p>
+      <div class="tagline"><span class="tag">登録者限定</span><span class="tag acc">先送りルール</span><span class="tag">専用回線で拡張</span></div>
+    </div>
+
+    <!-- ================= セクション3: つなぎこみ ================= -->
+    <div class="section-title"><i class="fa-solid fa-code"></i> その3: AI個人アシスタントをつなぐ</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-clipboard-check"></i></div>
+      <h3><span class="num">8</span>前提条件は3つだけ</h3>
+      <ul>
+        <li>Photonの<b>プロジェクト</b>(セットアップ済み)</li>
+        <li><b>iPhoneまたはMac</b>がiMessageにサインイン済み</li>
+        <li>共有iMessage容量を含む<b>プラン</b></li>
+      </ul>
+      <p>ハードウェアの追加購入がリストに無いのがポイント。手元のiPhoneがそのままテスト端末になります。</p>
+      <div class="tagline"><span class="tag">プロジェクト</span><span class="tag acc">iMessageサインイン</span><span class="tag">プラン</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-user-plus"></i></div>
+      <h3><span class="num">9</span>登録するのは「自分の番号」</h3>
+      <p>ダッシュボードで追加するのは<b>エージェントの番号ではなく、自分が送信する番号</b>。ここを間違えがちです。</p>
+      <p>Appleアカウントの<b>メールから送りたい場合は「iMessageメールを使う」選択</b>へ。番号とメールは同一人物でも<b>別の送信者</b>として扱われます。</p>
+      <div class="bubble yomogi"><span class="face">🌿</span>「登録したのに届かない」の多くは、送信元の名義ずれなのだ…じゃなくて、なのよ。</div>
+      <div class="tagline"><span class="tag">自分の番号を登録</span><span class="tag acc">メール送信も可能</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-terminal"></i></div>
+      <h3><span class="num">10</span>コードから番号を割り当てる方法</h3>
+      <p>ダッシュボードの代わりに<b>SDK(TypeScript・Python・Rust・Go)</b>から共有回線を割り当てることも可能。APIキーに<b>platforms:write</b>権限が必要です。</p>
+      <p>送信元は<b>E.164形式</b>(例: +14155550123)で指定し、リトライ時に備えて<b>冪等キー(セットアップキー)</b>を設定しておくと安全。実行すると<b>エージェントの番号が print される</b>だけのシンプルな流れです。</p>
+      <div class="tagline"><span class="tag">4言語SDK</span><span class="tag acc">E.164形式</span><span class="tag">冪等キー</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-repeat"></i></div>
+      <h3><span class="num">11</span>お試し用「エコーハンドラ」から本物へ</h3>
+      <p>最初の接続テストでは<b>送った内容をそのまま返すエコーハンドラ</b>で疎通を確認。その後、このエコーを<b>本物のアシスタントのロジックに置き換える</b>のが動画の流れです。</p>
+      <p>つまり「配線が通っているか確かめる→頭脳を差し込む」という安全な2段構え。デバッグも切り分けやすくなります。</p>
+      <div class="tagline"><span class="tag">まずエコーで確認</span><span class="tag acc">ロジックを置換</span></div>
+    </div>
+
+    <!-- ================= セクション4: 実機テスト ================= -->
+    <div class="section-title"><i class="fa-solid fa-mobile-screen"></i> その4: 本物のiMessageテスト</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-paper-plane"></i></div>
+      <h3><span class="num">12</span>実機iPhoneから送る — 接続テスト</h3>
+      <div class="badge-line"><span class="score-badge">実機iPhoneから送信</span><span class="score-badge acc">接続テスト成功</span></div>
+      <p>動画では<b>本物のiPhoneから実際にメッセージが送信</b>されます。エコーハンドラに送って反応を確認できたら、配線は完了。</p>
+      <p>ダッシュボードには<b>「We received your message(メッセージを受信しました)」</b>と表示され、以後エージェントの番号に送ったものはすべて自分のプロジェクトに届きます。</p>
+      <div class="bubble"><span class="face">✉️</span>ここまで来たら、あとは頭脳を差し替えるだけ。接続の壁が本当に低いのよ。</div>
+      <div class="tagline"><span class="tag">実機送信</span><span class="tag acc">受信をダッシュボードで確認</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-receipt"></i></div>
+      <h3><span class="num">13</span>デモ1: レシートを共有する</h3>
+      <p>エコーを本物のアシスタントに置き換えた後の実演その1。<b>レシートを共有</b>するタスクです。</p>
+      <p>「見せて・預かって」のような日常のやり取りが、いつものメッセージ画面の中でAI相手に<b>自然な会話として</b>成立します。</p>
+      <div class="tagline"><span class="tag">レシート共有</span><span class="tag acc">日常タスク</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-divide"></i></div>
+      <h3><span class="num">14</span>デモ2: 2人で割り勘する</h3>
+      <p>実演その2は<b>請求書を2人で割る(割り勘)</b>処理。金額を渡すと合計を2で割って、支払い案を返すというものです。</p>
+      <p>単なる「おうむ返し」ではなく、<b>内容を理解して計算し回答を組み立てる</b>— エージェントとして最低限欲しい動きがちゃんと動いている証拠になります。</p>
+      <div class="bubble yomogi"><span class="face">💰</span>レシートを見せたら勝手に割り勘まで計算してくれるの。飲み会の精算が楽になるわね。</div>
+      <div class="tagline"><span class="tag">割り勘計算</span><span class="tag acc">2人で分割</span></div>
+    </div>
+
+    <!-- ================= セクション5: 価値の評価 ================= -->
+    <div class="section-title"><i class="fa-solid fa-scale-balanced"></i> その5: なぜメッセージ層が大事なのか・Photonは価値ある?</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-comments"></i></div>
+      <h3><span class="num">15</span>メッセージング層が重要な理由</h3>
+      <p>チャプター「Why the Messaging Layer Matters」の核心はこうです。人は新しいアプリを<b>わざわざインストールしたがらない</b>。一方、メッセージアプリは<b>毎日必ず開く場所</b>。</p>
+      <p>AIエージェントを<b>そこに住ませる</b>ことができれば、専用アプリを作るより<b>はるかに低い摩擦</b>で利用が始まります。個人アシスタントという用途と、この層の相性は抜群です。</p>
+      <table class="mini">
+        <tr><th>比較軸</th><th>専用アプリ</th><th>メッセージ内AI</th></tr>
+        <tr><td>導入の摩擦</td><td>インストール必須</td><td class="hl">会話を始めるだけ</td></tr>
+        <tr><td>既存の連絡先</td><td>孤立しがち</td><td class="hl">普段の連絡帳の延長</td></tr>
+      </table>
+      <div class="tagline"><span class="tag">低摩擦</span><span class="tag acc">日常に溶け込む</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-flask"></i></div>
+      <h3><span class="num">16</span>注意点: Beta(2.0)はプレビュー段階</h3>
+      <p>公式ドキュメントの注意書きが重要です。Beta(2.0)にはStable版の全機能がまだありません。<b>投票・メッセージエフェクト・ステッカー・iMessageアプリは非対応</b>。</p>
+      <p>本番運用のエージェントには<b>Stable版</b>を、購入前に<b>必要機能がBetaで使えるか確認</b>を、と明記されています。</p>
+      <div class="tagline"><span class="tag">Beta=プレビュー</span><span class="tag acc">本番はStable</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-gauge-high"></i></div>
+      <h3><span class="num">17</span>「Photonは価値ある?」— 判断の軸</h3>
+      <p>最終チャプターの問いに対する判断軸を整理します。<b>個人で試す・学ぶ</b>目的なら、共有回線+エコーハンドラから始まる導入の容易さは大きな強み。</p>
+      <p>一方で<b>多人数・グループ・通話・リッチ機能</b>が要るなら専用回線とStable検討が必要。なお動画は<b>Photonのスポンサード(広告)</b>である点は割り引いて評価しましょう。</p>
+      <div class="bubble"><span class="face">⚖️</span>広告付き動画ほど「誰が出資しているか」を意識して読むのが良いクセなのよ。</div>
+      <div class="tagline"><span class="tag">個人検証に最適</span><span class="tag acc">要件的にStable検討</span><span class="tag">スポンサード動画</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+      <h3><span class="num">18</span>まとめ: 必要なのはプロジェクトとAPIキーと少しのコード</h3>
+      <p>この構成の要点は、<b>Mac・脱獄・常時稼働デバイスが一切不要</b>で、<b>プロジェクト・APIキー・少しのコード</b>だけでiMessageにAI個人アシスタントが作れること。</p>
+      <p>実機iPhoneからの送信テスト、レシート共有、割り勘と、実用的なタスクが普通のメッセージ画面で動きました。<b>AIを「すでに開いているアプリ」に住ませる</b>発想は、今後の個人AIの定番になりそうです。</p>
+      <div class="bubble yomogi"><span class="face">🌿</span>まずは「hi」と1通送るところから。あなたのAI、今日から連絡先に追加なのよ。</div>
+      <div class="tagline"><span class="tag">追加ハード不要</span><span class="tag acc">プロジェクト+APIキー</span><span class="tag">iMessage内AI</span></div>
+    </div>
+
+  </div><!-- /section-layout -->
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <h2><i class="fa-brands fa-youtube" style="color:#B8E4D7;"></i> 動画で詳しく!</h2>
+    <p>Daniel | Tech &amp; Data「Photon 2026 - I Built an AI Personal Assistant Inside iMessage」</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=akTA1VBlycM" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> YouTubeで視聴する</a>
+    <div><small>動画URL: <a href="https://www.youtube.com/watch?v=akTA1VBlycM" target="_blank" rel="noopener">https://www.youtube.com/watch?v=akTA1VBlycM</a></small></div>
+    <div style="margin-top:10px;"><small>📄 本インフォグラフィックは動画の説明欄・チャプターおよびPhoton公式ドキュメント(photon.codes)に基づいて要約・整理したものです。文字起こしが取得できなかったため細部の口頭説明は含んでいません。料金・機能仕様は公式ドキュメントとプランページをご確認ください。本動画はPhotonのスポンサード動画(#ad)です。</small></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  cards.forEach(function (c) { observer.observe(c); });
+})();
+</script>
+</body>
+</html>

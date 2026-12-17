@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自作PandaDiveでOpenAIのSkydiveに挑む | Mac用エージェントの新しい設計 | AI Code King</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  --take: #3E6B35;      /* 竹: メイン */
+  --midori: #8AB87E;    /* 緑: サブ */
+  --sumi: #42474C;      /* 墨(パンダ黒): アクセント */
+  --take-deep: #2A4A24;
+  --mist: #E9F2E3;      /* 若竹: 背景 */
+  --card: #FFFFFF;
+  --ink: #26302A;
+  --muted: #5D6B5C;
+  --warn: #A3413C;
+  --tag-take: #DFEBD6;
+  --tag-sumi: #E6E8EA;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Zen Kurenaido', sans-serif; background: var(--mist); color: var(--ink); line-height: 1.7; font-size: 16px; }
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+.header {
+  text-align: center; padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(62,107,53,0.10) 0%, rgba(138,184,126,0.16) 50%, rgba(66,71,76,0.08) 100%);
+  border-radius: 24px; margin-bottom: 30px;
+}
+.header-icon { font-size: 6rem; color: var(--take); animation: fa-bounce 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 32px; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--take-deep); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--midori); margin-right: 6px; }
+.section-title { grid-column: 1 / -1; font-family: 'Kaisei Decol', serif; font-size: 24px; color: var(--take); padding: 18px 10px 6px; border-bottom: 3px dotted var(--midori); margin-top: 18px; }
+.section-title i { color: var(--sumi); margin-right: 10px; }
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+.section-card {
+  background: var(--card); border-radius: 20px; padding: 18px;
+  box-shadow: 4px 6px 16px rgba(62,107,53,0.12); position: relative; overflow: hidden;
+  border-top: 4px solid var(--midori); display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(62,107,53,0.22); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--take); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--take); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num { background: var(--take); color: #fff; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle; }
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.score-badge { display: inline-block; background: var(--take); color: #fff; border-radius: 12px; padding: 2px 12px; font-weight: bold; font-size: 14px; margin-right: 6px; }
+.score-badge.up { background: var(--sumi); }
+.badge-line { margin: 6px 0 10px; }
+.bubble { position: relative; background: var(--tag-take); border: 2px dashed var(--midori); border-radius: 16px; padding: 10px 14px; margin: 10px 0 4px; font-family: 'Yomogi', cursive; font-size: 14.5px; color: #2C4A26; }
+.bubble::before { content: ""; position: absolute; top: -10px; left: 26px; border: 6px solid transparent; border-bottom: 8px solid var(--midori); }
+.bubble .face { margin-right: 4px; }
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #CCDCC0; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-take); color: var(--take-deep); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #F3F8EF; }
+table.mini td.hl { color: var(--take-deep); font-weight: bold; }
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag { display: inline-block; background: var(--tag-take); color: var(--take-deep); border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0; }
+.tag.acc { background: var(--tag-sumi); color: #383E44; }
+.footer { text-align: center; padding: 30px 20px; margin-top: 30px; background: var(--take); color: #EEF5E9; border-radius: 24px; }
+.footer a { color: #CBE0BC; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch { display: inline-block; background: var(--midori); color: #22361E; border-radius: 12px; padding: 8px 22px; font-weight: bold; margin-top: 14px; }
+.footer .note { font-size: 12.5px; color: #AFCCA0; margin-top: 14px; }
+.guest { grid-column: 1 / -1; background: var(--tag-take); border-radius: 20px; padding: 18px 22px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; border-left: 6px solid var(--sumi); opacity: 0; transform: translateY(30px); transition: opacity 0.7s ease, transform 0.7s ease; }
+.guest.visible { opacity: 1; transform: translateY(0); }
+.guest .icon { font-size: 2.6rem; color: var(--sumi); }
+.guest h4 { font-family: 'Kaisei Decol', serif; font-size: 18px; color: var(--take-deep); margin-bottom: 4px; }
+.guest p { font-size: 14px; color: var(--ink); }
+@media (max-width: 1100px) { .section-layout { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px) { .section-layout { grid-template-columns: 1fr; } .header h1 { font-size: 26px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header class="header">
+  <div class="header-icon"><i class="fa-solid fa-paw"></i></div>
+  <h1>Built My Own Skydive for Mac and it beats OpenAI's Skydive (really)</h1>
+  <div class="subtitle">自作エージェント「PandaDive」はマウスをほぼ触らない——ツール直接呼びでSkydiveに勝つ</div>
+  <div class="date"><i class="fa-solid fa-calendar-days"></i>2026年12月17日公開｜AI Code King</div>
+</header>
+
+<div class="section-layout">
+
+  <div class="guest">
+    <div class="icon"><i class="fa-solid fa-user-gear"></i></div>
+    <div>
+      <h4>主人公: AICodeKing自作のMacエージェント「PandaDive」</h4>
+      <p>OpenAIのMac操作エージェント「Skydive」に触発され、<b>「ツールを直接呼ぶ」方式でマウス操作を最小化する</b>対抗馬として作られた自作アプリ。学習中のPandaComputer-1モデルを搭載し、GitHubとBambooedで公開中。</p>
+    </div>
+  </div>
+
+  <!-- === セクション1: 対戦の舞台設定 === -->
+  <h2 class="section-title"><i class="fa-solid fa-chess"></i>なぜ「マウスをほぼ触らない」エージェントなのか</h2>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-flag"></i></div>
+    <h3><span class="num">1</span>OpenAIのSkydiveに触発される</h3>
+    <p>出発点は<b>SkydiveがMac上を猛スピードで駆け回る動画</b>を見たこと。</p>
+    <ul>
+      <li>タスクを説明し終わる前から動き出す速さ</li>
+      <li>「画面操作型エージェント」の実力を見せつけられた</li>
+      <li>「でも画面経由は遅くない?」という疑問が発火</li>
+    </ul>
+    <div class="bubble"><span class="face">🐼</span>速いけど画面( GUI )を経由する限り、Webサイトの表示待ちに引っ張られる——そこに勝機を見出した展開ですね。</div>
+    <div class="tagline"><span class="tag">Skydive</span><span class="tag acc">動機</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+    <h3><span class="num">2</span>速いエージェントでも遅いWebを待つ</h3>
+    <p>GUI操作型の構造的な限界の話。</p>
+    <ul>
+      <li>認識→マウス移動→クリック→画面更新の繰り返し</li>
+      <li>Webサイトの読み込みが律速になる</li>
+      <li>エージェントが速くても端末の速度は変わらない</li>
+    </ul>
+    <div class="tagline"><span class="tag">GUIの律速</span><span class="tag acc">構造的限界</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-memory"></i></div>
+    <h3><span class="num">3</span>復習: OpenAIが買った「Sky」とは</h3>
+    <p>前身として紹介される<b>Sky(OpenAIが買収したMacアプリ)</b>の振り返り。</p>
+    <ul>
+      <li>Shortcuts・シェルスクリプト・AppleScriptで自作ツール追加</li>
+      <li>Macの自動化をエージェントに任せる先駆け</li>
+      <li>その思想をPandaDiveが引き継ぐ</li>
+    </ul>
+    <div class="tagline"><span class="tag">Sky</span><span class="tag acc">買収</span><span class="tag acc">Mac自動化</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+    <h3><span class="num">4</span>PandaDiveの思想: マウスよりツール</h3>
+    <p>PandaDiveの核は<b>「コマンド実行・ファイル編集・ページ取得をマウスの前に済ませる」</b>こと。</p>
+    <ul>
+      <li>コマンドを直接実行</li>
+      <li>ファイルを直接編集</li>
+      <li>ページを直接取得</li>
+      <li>画面操作は必要な仕事だけに残す</li>
+    </ul>
+    <div class="bubble"><span class="face">🔧</span>「キーボードとAPIで済むことをマウスでやらない」——地道だけど最も効率的なエージェント設計ですね。</div>
+    <div class="tagline"><span class="tag">PandaDive</span><span class="tag acc">ツール直接呼び</span><span class="tag acc">設計思想</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-bolt"></i></div>
+    <h3><span class="num">5</span>PandaComputer-1: 250 tokens/secで判断</h3>
+    <p>自作モデル<b>PandaComputer-1</b>の学習方針。</p>
+    <div class="badge-line"><span class="score-badge">生成速度</span><span class="score-badge up">約250 tokens/sec</span></div>
+    <ul>
+      <li>「ツール呼び」と「画面アクション」のどちらを選ぶかを学習</li>
+      <li>選択を誤らなければマウスに触らない</li>
+      <li>オープン weightsの公開準備中</li>
+    </ul>
+    <div class="tagline"><span class="tag">PandaComputer-1</span><span class="tag acc">モデル学習</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-cube"></i></div>
+    <h3><span class="num">6</span>早期チェックポイントはBambooedで試せる</h3>
+    <p>公開・入手方法の案内。</p>
+    <ul>
+      <li>PandaDive本体はGitHubで公開</li>
+      <li>PandaComputer-1の早期版はBambooedのAPI経由</li>
+      <li>オープン weights公開は今後予定</li>
+    </ul>
+    <div class="tagline"><span class="tag">GitHub</span><span class="tag acc">Bambooed</span><span class="tag acc">公開中</span></div>
+  </div>
+
+  <!-- === セクション2: 4つのデモ対決 === -->
+  <h2 class="section-title"><i class="fa-solid fa-gamepad"></i>デモ対決: 2048・メール・RSS・Webサイト</h2>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-table-cells"></i></div>
+    <h3><span class="num">7</span>デモ①: 2048はSkydiveの勝ち</h3>
+    <p>盤面を読んでキーを押すゲーム<b>2048</b>は画面操作が本質。</p>
+    <ul>
+      <li>盤面の視認とキー入力が勝負どころ</li>
+      <li>この条件ではSkydiveの速度が上回る</li>
+      <li>「マウスが必要な仕事」の代表例として提示</li>
+    </ul>
+    <div class="bubble"><span class="face">🎮</span>「全部自作が勝つ」ではなく得意不得意を素直に見せるのがこの動画の誠実さですね。</div>
+    <div class="tagline"><span class="tag">2048</span><span class="tag acc">Skydive勝利</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-regular fa-envelope"></i></div>
+    <h3><span class="num">8</span>デモ②: メールは下書きまで作って送信は人間</h3>
+    <p>Apple Mailで<b>ドラフトを作成</b>するデモ。</p>
+    <ul>
+      <li>PandaDiveが下書きを組み立てる</li>
+      <li>「送信」ボタンは人間の判断に残す</li>
+      <li>実害の出る操作は任せきりにしない設計</li>
+    </ul>
+    <div class="tagline"><span class="tag">メール下書き</span><span class="tag acc">安全設計</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-rss"></i></div>
+    <h3><span class="num">9</span>デモ③: RSS購読も直接取得</h3>
+    <p>RSSフィードの取得も<b>画面を経由しない</b>ルートで実行。</p>
+    <ul>
+      <li>フィードの取得→整形までツール呼びで完結</li>
+      <li>ブラウザを開く時間を丸ごと省略</li>
+      <li>「見る必要のない仕事」の見本</li>
+    </ul>
+    <div class="tagline"><span class="tag">RSS</span><span class="tag acc">非GUI実行</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-fish"></i></div>
+    <h3><span class="num">10</span>デモ④: 魚のWebサイトを2ステップで作る</h3>
+    <p>魚(フィッシュ)のWebサイト制作デモ。</p>
+    <ul>
+      <li>1: ファイルを直接書く</li>
+      <li>2: ブラウザで開く</li>
+      <li>従来の画面操作ループより少ないステップで完成</li>
+    </ul>
+    <div class="bubble"><span class="face">🐠</span>「書いて開くだけ」。サイト制作が2アクションになるのは、ツール呼び設計の強さが一番伝わるシーンですね。</div>
+    <div class="tagline"><span class="tag">Webサイト制作</span><span class="tag acc">2ステップ</span></div>
+  </div>
+
+  <!-- === セクション3: 拡張性とまとめ === -->
+  <h2 class="section-title"><i class="fa-solid fa-plug"></i>拡張性と結論</h2>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-owl"></i></div>
+    <h3><span class="num">11</span>GUI-Owlをオフラインで無料利用</h3>
+    <p>視覚系の処理には<b>GUI-Owl</b>を利用可能。</p>
+    <ul>
+      <li>オフライン・無料で動かせる</li>
+      <li>画面理解が必要な場面だけ頼る</li>
+      <li>外部モデルの選択肢を自分で持つ自由</li>
+    </ul>
+    <div class="tagline"><span class="tag">GUI-Owl</span><span class="tag acc">オフライン</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-terminal"></i></div>
+    <h3><span class="num">12</span>コーディングCLIを接続できる</h3>
+    <p>PandaDiveは<b>任意のコーディングCLI</b>とも接続可能。</p>
+    <ul>
+      <li>Claude Code・Codex・Gemini CLI等</li>
+      <li>自分の得意なCLI資産をそのまま活用</li>
+      <li>エージェントの「頭」と「手」を分けて選べる</li>
+    </ul>
+    <div class="tagline"><span class="tag">CLI接続</span><span class="tag acc">Claude Code</span><span class="tag acc">Codex</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-weight-hanging"></i></div>
+    <h3><span class="num">13</span>311MBから2MB未満へ軽量化</h3>
+    <p>地味にすごいのが<b>アプリサイズの削減</b>。</p>
+    <div class="badge-line"><span class="score-badge">削減前</span><span class="score-badge up">311MB → 2MB未満</span></div>
+    <ul>
+      <li>依存の見直しで本体を劇的に軽量化</li>
+      <li>配布・起動も快適に</li>
+      <li>「動けばいい」で終わらない作り込み</li>
+    </ul>
+    <div class="tagline"><span class="tag">軽量化</span><span class="tag acc">311MB→2MB</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-code-branch"></i></div>
+    <h3><span class="num">14</span>Skydive vs PandaDive: 速度の正体</h3>
+    <p>両者の「速さ」の中身を比較。</p>
+    <ul>
+      <li>Skydive: 画面操作のサイクルを高速に回す</li>
+      <li>PandaDive: 画面を経由しない分 待ちが発生しない</li>
+      <li>得意分野が異なる2つのアプローチ</li>
+    </ul>
+    <div class="tagline"><span class="tag">速度比較</span><span class="tag acc">アプローチ差</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-toolbox"></i></div>
+    <h3><span class="num">15</span>日常のMac仕事はツールファースト</h3>
+    <p>動画の実践的な結論。</p>
+    <ul>
+      <li>まずツールで済ませられるかを考える</li>
+      <li>マウスは「必要な仕事」のために取っておく</li>
+      <li>道具選びの判断力がエージェント時代のスキル</li>
+    </ul>
+    <div class="bubble"><span class="face">🧰</span>「とりあえずGUI」をやめるだけで日常業務は相当速くなる。人間側にも効く教えですね。</div>
+    <div class="tagline"><span class="tag">ツールファースト</span><span class="tag acc">実践方針</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-brands fa-github"></i></div>
+    <h3><span class="num">16</span>今すぐ試すには</h3>
+    <p>PandaDiveの入手手順のまとめ。</p>
+    <ul>
+      <li>GitHub: aicodeking/PandaDive</li>
+      <li>API: Bambooed(PandaComputer-1)</li>
+      <li>オープン weights公開も予定</li>
+    </ul>
+    <div class="tagline"><span class="tag">公開リポジトリ</span><span class="tag acc">試用方法</span></div>
+  </div>
+
+  <div class="section-card">
+    <div class="card-icon"><i class="fa-solid fa-person-running"></i></div>
+    <h3><span class="num">17</span>エージェント設計の学び</h3>
+    <p>この動画から汲める設計原則。</p>
+    <ul>
+      <li>律速を分解する(ネット・描画・入力)</li>
+      <li>GUIとツール呼びを「選べる」構造にする</li>
+      <li>危険な操作は人間に返す</li>
+    </ul>
+    <p>自作エージェントの設計参考としても一級の素材です。</p>
+    <div class="tagline"><span class="tag">設計原則</span><span class="tag acc">学び</span></div>
+  </div>
+
+  <div class="section-card wide">
+    <div class="card-icon"><i class="fa-solid fa-map"></i></div>
+    <h3><span class="num">18</span>まとめ: 8つのキーテイクアウェイ</h3>
+    <table class="mini">
+      <tr><th>視点</th><th>内容</th></tr>
+      <tr><td class="hl">Skydiveの速さ</td><td>説明中に動き出す起動の速さ</td></tr>
+      <tr><td class="hl">GUIの限界</td><td>速くてもWebの表示待ちに律速される</td></tr>
+      <tr><td class="hl">Skyの遺産</td><td>Shortcuts・シェル・AppleScriptでツール追加</td></tr>
+      <tr><td class="hl">PandaDive</td><td>コマンド・ファイル編集・ページ取得を先行</td></tr>
+      <tr><td class="hl">PandaComputer-1</td><td>ツール vs 画面操作を選択、約250 tokens/sec</td></tr>
+      <tr><td class="hl">入手</td><td>GitHub + Bambooed(早期版)、weights準備中</td></tr>
+      <tr><td class="hl">得意不得意</td><td>2048はSkydive、下書きやサイトはPandaDive</td></tr>
+      <tr><td class="hl">軽量化</td><td>311MB→2MB未満、GUI-Owlはオフライン無料</td></tr>
+    </table>
+    <div class="bubble"><span class="face">✅</span>「マウスに触れる前にツール」——OpenAIの巨人に個人開発で対抗する視点と作り込みの両方が学べる、楽しい動画でした。</div>
+    <div class="tagline"><span class="tag">まとめ</span><span class="tag">PandaDive</span><span class="tag acc">Macエージェント</span><span class="tag acc">Skydive比較</span></div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <p><i class="fa-brands fa-youtube"></i> この解説は動画の内容をもとに作成しています。デモの様子はぜひ本編の映像でご確認ください。</p>
+  <a class="watch" href="https://www.youtube.com/watch?v=i6Z0oLwGB7Q"><i class="fa-brands fa-youtube"></i> 本編を視聴する(YouTube)</a>
+  <p class="note">出典: AI Code King「Built My Own Skydive for Mac and it beats OpenAI's Skydive (really)」(2026年12月17日公開)<br>
+  ※本インフォグラフィックは動画タイトル・説明欄・目次情報に基づき作成した学習用まとめです。PandaDive・Bambooedの利用可否・仕様は各公式ページをご確認ください。</p>
+</footer>
+
+</div>
+<script>
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.section-card, .guest').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Abacus AIエージェントはGmail・Slack・Jiraを自動操縦できる？実機検証レビュー | Daniel | Tech &amp; Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: エメラルド × サンフラオレンジ(朝のデスクワークを爽やかに自動化するモチーフ。既存のインディゴ×バラ・ティール・赤×スレート・茶×アンバー系は回避) === */
+  --emerald: #0F7A5C;      /* エメラルド: メイン */
+  --sun: #E8842B;          /* サンフラオレンジ: サブ */
+  --mint: #F0F8F3;         /* ミント: 背景 */
+  --emerald-deep: #0B5642;
+  --card: #FFFFFF;
+  --ink: #22362F;
+  --muted: #5F7A6E;
+  --tag-mint: #DDEFE5;
+  --tag-pale: #EAF5EE;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--mint);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(15,122,92,0.10) 0%, rgba(232,132,43,0.10) 50%, rgba(15,122,92,0.08) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+  border-bottom: 5px solid var(--sun);
+}
+.header-icon { font-size: 6rem; color: var(--sun); animation: fa-float 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 34px; color: var(--emerald-deep); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--emerald); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--sun); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--emerald-deep);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--sun);
+  margin-top: 18px;
+}
+.section-title i { color: var(--sun); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(11,86,66,0.14);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--sun);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(11,86,66,0.24); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--sun); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--emerald-deep); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--emerald); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.time-badge {
+  display: inline-block; background: var(--tag-mint); color: var(--emerald);
+  border-radius: 10px; padding: 1px 10px; font-size: 12.5px; font-weight: bold; margin-left: 6px; vertical-align: middle;
+}
+.badge-line { margin: 6px 0 10px; }
+/* === ふきだし(ダニエルのつぶやき) === */
+.bubble {
+  position: relative;
+  background: var(--tag-mint);
+  border: 2px dashed var(--sun);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: var(--emerald-deep);
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--sun);
+}
+.bubble .face { margin-right: 4px; }
+/* === ミニ表 === */
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #BCD4C7; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-pale); color: var(--emerald-deep); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #F5FAF7; }
+table.mini td.hl { color: var(--emerald); font-weight: bold; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-mint); color: var(--emerald);
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-pale); color: var(--emerald-deep); }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--emerald-deep); color: #E8F4ED; border-radius: 24px;
+}
+.footer a { color: #F3B36B; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--sun); color: #fff;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.35); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #9DBBAD; }
+/* === アニメーション === */
+@keyframes fa-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-robot"></i></span>
+    <h1>Abacus AIエージェントはGmail・Slack・Jiraを<br>〜 自動操縦できるのか？実機テストで徹底検証 〜</h1>
+    <div class="subtitle">Daniel | Tech &amp; Data／メール選別・チケット作成・Slack投稿を1つのプロンプトで回すAIエージェントの実力</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i>2026年12月19日公開</div>
+  </div>
+
+  <!-- ================= セクション1: エージェントの正体 ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-robot"></i>セクション1｜Abacus AIエージェントとは</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-repeat"></i></div>
+      <h3><span class="num">1</span>毎朝のルーチン、どこかで止めたい</h3>
+      <p>仕事の一日は毎回同じように始まる。Gmailを開き、Slackをチェックし、Jiraを更新する。明日もまた同じことの繰り返し。AbacusAIエージェントは、このルーチン作業を「何をすべきか提案する」のではなく「実際に実行する」ことで負担から解放すると主張している。</p>
+      <ul>
+        <li>毎日の定型的なメール・Slack・Jira更新が対象</li>
+        <li>提言型ではなく実行型のAIというのが売り文句</li>
+        <li>チャンネル名のとおりTech &amp; Data観点で実検証</li>
+      </ul>
+      <div class="tagline"><span class="tag">ルーチン作業</span><span class="tag">AIエージェント</span><span class="tag acc">自動化</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+      <h3><span class="num">2</span>おもちゃのプロンプトでは検証しない</h3>
+      <p>大きな主張なので、ダニエル氏は簡単なデモ用プロンプトはスキップ。実際のタスクを与え、デスクトップ上ですべてのステップを記録した。どこでAIが処理を行い、どこでまだ人間が介入する必要があるのかを確かめるのがこのレビューの目的。</p>
+      <ul>
+        <li>実タスクを与えて全ステップを画面収録</li>
+        <li>「どこが自動で、どこが手動か」を明示</li>
+        <li>月額10ドル〜で何が買えるかも正確に確認</li>
+      </ul>
+      <div class="tagline"><span class="tag">実機検証</span><span class="tag">透明性</span><span class="tag acc">レビュー方針</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-comments"></i></div>
+      <h3><span class="num">3</span>「説明すれば、エージェントが構築」</h3>
+      <p>ホームページのコンセプトはシンプル。複雑な設定は一切不要で、プロンプトボックスにジョブを入力すると、AbacusAIエージェントが独自のクラウドコンピュータ上でそれを処理する。Webサイト、モバイルアプリ、スライドデッキ、調査レポート、自動化機能が作れると謳われている。</p>
+      <ul>
+        <li>プロンプト1つでジョブを投入</li>
+        <li>エージェント専用のクラウドコンピュータで実行</li>
+        <li>サイト・アプリ・スライド・レポート・自動化に対応</li>
+      </ul>
+      <div class="tagline"><span class="tag">クラウド実行</span><span class="tag">ノーコード</span><span class="tag acc">コンセプト</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-list-check"></i></div>
+      <h3><span class="num">4</span>チェックリストで進捗が常にはっきり</h3>
+      <p>最初の簡単なプロンプトで動かすと、チェックリストが表示される。エージェントがステップを完了するたびにチェックマークが付くので、今何をしているのかが常に把握できる。画面が見えない時間を極力なくす設計だ。</p>
+      <ul>
+        <li>ステップ完了ごとにチェックマークが点灯</li>
+        <li>処理中も「今どこをやっているか」が可視化</li>
+        <li>ブラックボックス感を減らすUI</li>
+      </ul>
+      <div class="bubble"><span class="face">✨</span>「AIが何をしてるか分からない」不安を、チェックマークがこまめに消してくれるのが嬉しい！</div>
+      <div class="tagline"><span class="tag">チェックリスト</span><span class="tag">可視化</span><span class="tag acc">UI</span></div>
+    </div>
+
+    <!-- ================= セクション2: 実機テスト ================= -->
+    <div class="section-title"><i class="fa-solid fa-flask"></i>セクション2｜Gmail・Slack・Jiraの実機テスト</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-envelope-open-text"></i></div>
+      <h3><span class="num">5</span>Gmailテスト：読んで選んで下書きまで</h3>
+      <p>Gmailアカウントを接続し、「最近のメッセージを読み、返信が必要なものを選別し、返信の下書きを作る」と指示。プロンプトはアシスタントに話しかけるのと同じ平易な英語で書いた。接続されたアカウント内で動作するため、タブ間のコピーペーストは不要。</p>
+      <ul>
+        <li>プロンプトは日常英語でOK、特別な構文不要</li>
+        <li>チェックリストは「読む」→「下書き」へと進行</li>
+        <li>接続済みアカウント内で直接動作</li>
+      </ul>
+      <div class="tagline"><span class="tag">Gmail</span><span class="tag">返信の選別</span><span class="tag acc">下書き作成</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-file-pen"></i></div>
+      <h3><span class="num">6</span>勝手に送信しない設計が救い</h3>
+      <p>証拠としてGmailを開くと、下書きがレビュー待ちでちゃんと並んでいた。何も勝手に送信されていない。各下書きを読んで、変更して、満足したら自分の指で送信する。1つのプロンプトで朝のメール処理の大部分が片づく見込み。</p>
+      <ul>
+        <li>生成物はすべてGmail側の下書きフォルダへ</li>
+        <li>編集してから人間が送信ボタンを押す</li>
+        <li>送信の最終決定権は常に自分の手に</li>
+      </ul>
+      <div class="bubble"><span class="face">📬</span>AIが書いた文面を確認して送るだけ。朝のメール時間がぐっと軽くなる予感！</div>
+      <div class="tagline"><span class="tag">承認制</span><span class="tag">安全設計</span><span class="tag acc">レビュー</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-diagram-project"></i></div>
+      <h3><span class="num">7</span>最重要テスト：1リクエストで3ツール連携</h3>
+      <p>この動画で最も重かったテスト。複数ツールが連携して動けるかを見るため、プロンプトは「それらのメールから得られた内容を取り、適切なJiraチケットを作成し、Slackチャンネルに短い要約を投稿せよ」というもの。1つのリクエストでGmail→Jira→Slackと渡り歩く。</p>
+      <ul>
+        <li>まずGmailの内容を処理し、次にJiraへ移動</li>
+        <li>新チケットにはメールから取得した詳細が反映</li>
+        <li>Slackにはチームメイトが数秒で読める短い要約を投稿</li>
+        <li>3ツールの結果は実際にJiraボードで確認済み</li>
+      </ul>
+      <div class="bubble"><span class="face">🔗</span>メール1通が、チケットとSlack通知に姿を変える。ここまで1回の指示だけで走るのがすごい！</div>
+      <div class="tagline"><span class="tag">ツール連携</span><span class="tag">Jiraチケット</span><span class="tag">Slack要約</span><span class="tag acc">3ツール1指示</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-clock"></i></div>
+      <h3><span class="num">8</span>スケジュール実行で「待たない仕事」へ</h3>
+      <p>AIによる自動化により、毎日自分がジョブを開始する必要がなくなると考え、スケジュールベースの実行を設定。公平を期すため、動画で紹介しているのはセットアップであり1週間分の運用結果ではない。ポイントは「ジョブが自分を待たなくなった」こと。</p>
+      <ul>
+        <li>時刻を指定して定期実行を設定</li>
+        <li>自分が PC を開く前に処理を開始できる</li>
+        <li>長期運用の実績は今後の課題と明言</li>
+      </ul>
+      <div class="tagline"><span class="tag">定期実行</span><span class="tag">スケジュール</span><span class="tag acc">自動化</span></div>
+    </div>
+
+    <!-- ================= セクション3: アプリ構築と制作 ================= -->
+    <div class="section-title"><i class="fa-solid fa-wand-magic-sparkles"></i>セクション3｜メールだけじゃない、アプリも制作も</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-mobile-screen"></i></div>
+      <h3><span class="num">9</span>チャットだけで本番アプリを公開</h3>
+      <p>通常こうしたアプリをオンラインにするには、開発者とホスティングアカウントと別のデータベースが必要。ここでは会話1つで完結する。リクエストは意図的に「アプリの機能と対象者」だけに短くしたが、チェックリストに従ってページ・データベース・ログインを設定し、ホスティング込みで公開、ライブアドレスまで取得できた。</p>
+      <ul>
+        <li>開発者・ホスティング・DBの手配が不要</li>
+        <li>ページ → DB → ログイン → 公開まで段階構築</li>
+        <li>最後に出力されるのは本物のライブURL</li>
+      </ul>
+      <div class="tagline"><span class="tag">アプリ開発</span><span class="tag">ホスティング</span><span class="tag acc">1会話で完結</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-chart-pie"></i></div>
+      <h3><span class="num">10</span>スライドデッキも1プロンプトから</h3>
+      <p>多くの人が頭を悩ませるスライドも、1つのプロンプトでAIがトピックを調査し、チャートやインフォグラフィックを含むデッキを作成する。実際にめくった内容は整理されており、ビジュアルも配置済み。白紙からではなく、完成したドラフトから始められる。</p>
+      <ul>
+        <li>トピックのリサーチから自動で実施</li>
+        <li>チャート・インフォグラフィック付きのデッキ</li>
+        <li>手を入れるのは「仕上げ」だけ</li>
+      </ul>
+      <div class="bubble"><span class="face">📊</span>空のスライドと格闘する夜が、ドラフト整える時間に変わるのが嬉しい！</div>
+      <div class="tagline"><span class="tag">スライド生成</span><span class="tag">チャート</span><span class="tag acc">下書き開始</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-film"></i></div>
+      <h3><span class="num">11</span>画像・動画生成も同じプランに同梱</h3>
+      <p>同じプランには画像とビデオの生成機能も含まれる。動画では能力の範囲を判断できるよう、いくつかの短いクリップが用意された。メール処理・アプリ構築・資料作成・ビジュアル制作が、月額料金の中の1つのツールボックスにまとまっている。</p>
+      <ul>
+        <li>画像生成と動画生成を追加費用なしで利用</li>
+        <li>実力を測れるよう短いクリップをデモ</li>
+        <li>テキスト制作と映像制作の垣根が低い</li>
+      </ul>
+      <div class="tagline"><span class="tag">画像生成</span><span class="tag">動画生成</span><span class="tag acc">オールインワン</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-layer-group"></i></div>
+      <h3><span class="num">12</span>ルーチンワークの先まで視野に入る</h3>
+      <p>メールとチケットはルーチンだが、AbacusAIエージェントはそこに限定されない。作業の種類に応じて、連携・構築・生成を使い分けられるのが1つ目から3つ目のテストで分かった実感。日常業務の自動化と、その先の制作まで同じ画面で扱える。</p>
+      <ul>
+        <li>定型業務と制作系タスクを同一ツールで</li>
+        <li>レポートや調査も自動化機能の対象</li>
+        <li>小さく始めて範囲を広げる運用が自然</li>
+      </ul>
+      <div class="tagline"><span class="tag">守備範囲の広さ</span><span class="tag acc">応用</span></div>
+    </div>
+
+    <!-- ================= セクション4: 料金 ================= -->
+    <div class="section-title"><i class="fa-solid fa-tags"></i>セクション4｜いくらで何が買える？</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-tags"></i></div>
+      <h3><span class="num">13</span>料金プラン早見表</h3>
+      <p>Abacus AgentはAbacusAIのChatLLMの一部。エントリープランは月額10ドルで、トップモデル・画像・動画生成・3つのタスクが使える。Proは月額20ドルで約25タスク。エントリー価格にツールボックス全体が含まれ、エージェントはその一部という位置づけ。</p>
+      <table class="mini">
+        <tr><th>項目</th><th>ChatLLM（月額10ドル）</th><th>Pro（月額20ドル）</th></tr>
+        <tr><td>利用できるモデル</td><td class="hl">トップモデル</td><td class="hl">トップモデル</td></tr>
+        <tr><td>画像・動画生成</td><td class="hl">含まれる</td><td class="hl">含まれる</td></tr>
+        <tr><td>タスク数</td><td>3タスク</td><td class="hl">約25タスク</td></tr>
+        <tr><td>こんな人向け</td><td>まず試したい人</td><td class="hl">毎日自動化したい人</td></tr>
+      </table>
+      <div class="tagline"><span class="tag">ChatLLM</span><span class="tag">月額10ドル</span><span class="tag">月額20ドル</span><span class="tag acc">プラン比較</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-gauge-high"></i></div>
+      <h3><span class="num">14</span>クレジット消費の読み方</h3>
+      <p>より負荷の高いジョブではクレジットも消費される。月に数回大きなジョブを計画しているなら、Proプランの検討が必要。3タスクでじっくり試して、使い方が見えたら段階的に上げるのが現実的な使い方。</p>
+      <ul>
+        <li>重いジョブほどクレジットを消費</li>
+        <li>月数回の大型ジョブならProを検討</li>
+        <li>まず少ないタスク数で感覚を掴むのが得策</li>
+      </ul>
+      <div class="tagline"><span class="tag">クレジット</span><span class="tag">負荷</span><span class="tag acc">プラン選択</span></div>
+    </div>
+
+    <!-- ================= セクション5: 介入ポイントと結論 ================= -->
+    <div class="section-title"><i class="fa-solid fa-user-check"></i>セクション5｜それでも介入は必要、結論は</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-hand"></i></div>
+      <h3><span class="num">15</span>まだ人間が介入すべき3か所</h3>
+      <p>正直なところ、完全放置はまだできない。ただし、どれも決定的な問題ではない。エディター役はあなた、重労働はAbacusという役割分担で成立する。</p>
+      <table class="mini">
+        <tr><th>介入ポイント</th><th>内容</th></tr>
+        <tr><td>① タスクの許容量</td><td class="hl">3タスクはテスト向き。毎日の自動化ならProと、スケジュール実行のカウント方法を確認</td></tr>
+        <tr><td>② 生成物の確認</td><td class="hl">下書きを読み、チケットが重要になる前にざっと目を通す</td></tr>
+        <tr><td>③ クレジットの予測</td><td class="hl">消費は最初は読みにくく、複雑なジョブでは2回目のプロンプトが必要な場合も</td></tr>
+      </table>
+      <div class="bubble"><span class="face">🤝</span>AIに丸投げではなく、監修者として付き合う距離感がちょうどいい！</div>
+      <div class="tagline"><span class="tag">介入ポイント</span><span class="tag">レビュー</span><span class="tag acc">役割分担</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-circle-check"></i></div>
+      <h3><span class="num">16</span>結論：ルーチンなら「はい、自動操縦可能」</h3>
+      <p>タイトルの質問「Abacus AI AgentはGmail、Slack、Jiraを自動操縦で実行できるか？」への答えは、テストしたルーチンジョブについては「はい」。ただし条件があり、生成されるものを確認する前提は守ること。</p>
+      <ul>
+        <li>実測した定型ジョブは自動操縦で回せた</li>
+        <li>条件は「出力を確認する」こと</li>
+        <li>無監視の完全放置は推奨しない</li>
+      </ul>
+      <div class="tagline"><span class="tag">結論</span><span class="tag">条件付きOK</span><span class="tag acc">自動操縦</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-users"></i></div>
+      <h3><span class="num">17</span>一番恩恵があるのはこの3タイプ</h3>
+      <p>生成物を確認する限り、ソロの創業者、フリーランサー、繰り返しの管理業務に埋もれている小規模チームに最適とのこと。当てはまるなら、説明欄のリンクからエージェントを試して、まず小さな仕事から始めるのがおすすめ。</p>
+      <ul>
+        <li>ソロ創業者: 1人で回す業務を肩代わり</li>
+        <li>フリーランサー: 案件管理を自動化</li>
+        <li>小規模チーム: 反復作業から脱却</li>
+      </ul>
+      <div class="tagline"><span class="tag">向く人</span><span class="tag">小さく始める</span><span class="tag acc">導入の心得</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-flag-checkered"></i></div>
+      <h3><span class="num">18</span>まとめ：監修はあなた、重労働はAbacusへ</h3>
+      <p>1つの質問に1つの答えを出した1本だった。Gmailの下書き、Jiraのチケット、Slackの要約、そしてアプリ・スライド・画像動画まで、月額10ドルのツールボックスに入っている。決定的な問題はどれもなく、残る作業は生成物の確認とプラン選びだけ。この動画はAbacusのスポンサーであることも明示されており、視聴者には「まず小さな仕事から」が最後の助言。</p>
+      <ul>
+        <li>ルーチン業務の自動操縦はテスト上は成立</li>
+        <li>3つの介入ポイントだけ押さえれば怖くない</li>
+        <li>エントリー10ドル → 様子を見てPro20ドル</li>
+        <li>スポンサー動画である旨を動画内で開示</li>
+      </ul>
+      <div class="bubble"><span class="face">🏁</span>最初の1通の下書きをAIに任せてみる。そこから自分のペースで広げればいい！</div>
+      <div class="tagline"><span class="tag">まとめ</span><span class="tag">ChatLLM</span><span class="tag">AbacusAI</span><span class="tag acc">小さく始める</span></div>
+    </div>
+  </div>
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <p>この記事は動画の内容を要点整理したインフォグラフィックです。</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=gtt0MSX5Su8" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i> 元動画を見る</a><br>
+    <small>Daniel | Tech &amp; Data ／ 2026年12月19日</small>
+  </div>
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  cards.forEach(function (c) { io.observe(c); });
+})();
+</script>
+</body>
+</html>

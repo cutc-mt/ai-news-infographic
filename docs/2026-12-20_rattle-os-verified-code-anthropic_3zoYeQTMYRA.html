@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rattleは「AIが良いコードを書く」ためのOS! | AI Code King | Anthropicの検証済みシステム言語を徹底解説</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: 常磐(ときわ)緑 × 琥珀(こはく) × 胡粉(ごふん) (公証人が緑の封蝋で証明書に判を押すモチーフ。直近の藍染めインクブルー×柿色・紅梅×瑠璃・錆朱×紺青・青磁×モーブ×蜜蝋系は回避) === */
+  --tokiwa: #1B4D3E;      /* 常磐緑: メイン */
+  --midori: #2E7D5B;      /* 若竹より落ち着いた緑: アクセント */
+  --kohaku: #B45309;      /* 琥珀: サブ */
+  --kohaku-deep: #8A3E06; /* 濃琥珀: 濃いアクセント */
+  --gofun: #F6F4EC;       /* 胡粉: 背景 */
+  --card: #FFFFFF;
+  --ink: #232823;
+  --muted: #6B7066;
+  --tag-gofun: #E9EBDD;
+  --tag-kohaku: #F8E8D4;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--gofun);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(27,77,62,0.10) 0%, rgba(180,83,9,0.10) 50%, rgba(27,77,62,0.08) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+}
+.header-icon { font-size: 6rem; color: var(--tokiwa); animation: fa-bounce 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 34px; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--kohaku-deep); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--kohaku); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--tokiwa);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--kohaku);
+  margin-top: 18px;
+}
+.section-title i { color: var(--kohaku); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(27,77,62,0.12);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--kohaku);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(27,77,62,0.22); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--kohaku); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--tokiwa); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--tokiwa); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.score-badge {
+  display: inline-block; background: var(--tokiwa); color: #fff;
+  border-radius: 12px; padding: 2px 12px; font-weight: bold; font-size: 14px; margin-right: 6px;
+}
+.score-badge.up { background: var(--kohaku); color: #fff; }
+.score-badge.acc { background: var(--kohaku-deep); }
+.badge-line { margin: 6px 0 10px; }
+/* === ふきだし(ラトルくんのつぶやき) === */
+.bubble {
+  position: relative;
+  background: var(--tag-kohaku);
+  border: 2px dashed var(--kohaku);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #6E3204;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--kohaku);
+}
+.bubble .face { margin-right: 4px; }
+/* === ミニ表 === */
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #D4D8C4; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-gofun); color: var(--tokiwa); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #FAFAF2; }
+table.mini td.hl { color: var(--kohaku-deep); font-weight: bold; }
+/* === コード表示 === */
+pre.code {
+  background: #21302A; color: #D7E4DC;
+  border-radius: 10px; padding: 10px 12px;
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 12.5px; line-height: 1.6;
+  margin: 6px 0 8px; overflow-x: auto;
+}
+pre.code .cm { color: #8FBC9F; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-gofun); color: var(--tokiwa);
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-kohaku); color: var(--kohaku-deep); }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--tokiwa); color: #E5EEE9; border-radius: 24px;
+}
+.footer a { color: #F3C77B; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--kohaku); color: #fff;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.25); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #ACBFAF; }
+/* === アニメーション === */
+@keyframes fa-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-stamp"></i></span>
+    <h1>「まだわかってないよ」〜RattleはAIが良いコードを書くためのOS!〜<br>Anthropicの検証済み言語を:x86機械語まで証明が届く世界</h1>
+    <div class="subtitle">AI Code King「You're not getting it.. Rattle is an OS to make sure your AI writes good code!」徹底解説</div>
+    <div class="date"><i class="fa-solid fa-calendar"></i> 2026年12月20日 &nbsp;|&nbsp; <i class="fa-brands fa-youtube"></i> AI Code King &nbsp;|&nbsp; <a href="https://www.youtube.com/watch?v=3zoYeQTMYRA" target="_blank" rel="noopener" style="color:inherit;">動画を見る</a></div>
+  </div>
+
+  <div class="section-layout">
+
+    <!-- ================= セクション1: Rattleとは何か ================= -->
+    <div class="section-title"><i class="fa-solid fa-stamp"></i> Rattleとは何か</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-cube"></i></div>
+      <h3><span class="num">1</span>Anthropicが出したのは「モデル」じゃなかった</h3>
+      <p>2026年12月17日、AnthropicがGitHubに公開したのは新しいAIモデルではなく、<b>プログラミング言語「Rattle」</b>。初回リリースコミット1本という形での登場ながら、公開直後から注目を集め、<b>約18,000スター</b>を獲得しました。発想が大胆な言語です:関数を書き、「何を約束するか」を書き下すと、コンパイラは単にコードをチェックするだけでなく、<b>最終的に吐き出すx86機械語がその約束を守ることを証明する</b>——プロセッサが実行するバイト列まで、です。</p>
+      <div class="badge-line"><span class="score-badge up">12/17 GitHub公開</span><span class="score-badge">約18,000スター</span><span class="score-badge acc">研究プレビュー</span></div>
+      <div class="bubble"><span class="face">🐍</span>モデルじゃなくて言語とOSの側から「AIのコード問題」に殴り込み、ってのがおもしろいところなんだよね〜。</div>
+      <div class="tagline"><span class="tag">Anthropic</span><span class="tag">Rattle</span><span class="tag acc">形式検証</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-desktop"></i></div>
+      <h3><span class="num">2</span>どうして「OS」と呼ぶのか</h3>
+      <p>タイトルの「OS」という言い方の核心はここ。<b>Rattleは単なる言語処理系ではなく、x86プロセッサとLinuxの形式モデルまで含む実行環境全体</b>を検証の対象にするからです。プログラムの意味は、機械語に下りても壊れない。検証は「ソースコードを読む」段階で終わりません。</p>
+      <ul>
+        <li>契約(約束)→ ソース → 中間表現 → 機械語まで一貫</li>
+        <li>実行環境(プロセッサ・OS)のモデル込みで証明</li>
+      </ul>
+      <div class="tagline"><span class="tag">OSレベル検証</span><span class="tag acc">x86機械語</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-brands fa-rust"></i></div>
+      <h3><span class="num">3</span>見た目はRust、中身は依存型</h3>
+      <p>Rattleの構文は<b>Rustにかなり似ています</b>が、その上に<b>依存型(dependent types)</b>が載っている点が決定的に違います。関数は2種類の契約を付けられます。</p>
+      <ul>
+        <li><b>requires</b>:実行前に真でなければならない条件(呼び出し側の義務)</li>
+        <li><b>ensures</b>:戻り後に真である条件(関数側の約束)</li>
+      </ul>
+      <div class="tagline"><span class="tag">Rust風構文</span><span class="tag acc">依存型</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-compass-drafting"></i></div>
+      <h3><span class="num">4</span>契約を書く言語「AnTT」とは</h3>
+      <p>契約と証明は<b>AnTT</b>という新しい証明支援系で書きます。Rattleと同じリポジトリに同梱され、<b>最初から「AIエージェントが書くコード」を前提に設計</b>されています。AnTTはLeanの数学ライブラリMathlibの<b>23万定理超</b>を変換・検証できる実装済みライブラリとして扱い、数学の研究レベルまでスケールします。</p>
+      <div class="bubble"><span class="face">🐍</span>「AIがユーザー前提の証明支援系」って書き方、時代を感じる…。人間用ツールの作法が変わる予感がするよ。</div>
+      <div class="tagline"><span class="tag">AnTT</span><span class="tag">証明支援系</span><span class="tag acc">Mathlib互換</span></div>
+    </div>
+
+    <!-- ================= セクション2: どこまで保証されるか ================= -->
+    <div class="section-title"><i class="fa-solid fa-shield-halved"></i> どこまで保証されるのか</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-vector-square"></i></div>
+      <h3><span class="num">5</span>衝撃のVecアクセサ:境界チェックが「ない」</h3>
+      <p>READMEの象徴的な例がこれ。ベクトルの要素アクセス関数<code>at</code>は<b>インデックスが長さ未満であることをrequiresで要求し、該当要素を返すことをensuresで約束する</b>一方、<b>関数内部に境界チェックが一切存在しません</b>。これはバグではなく、<b>すべての呼び出し元が「インデックスが範囲内」を証明しないとコンパイルが通らない</b>からです。安全性チェックが実行時からコンパイル時に移動し、プログラム実行中はコストゼロになります。</p>
+      <div class="badge-line"><span class="score-badge up">実行時→コンパイル時へ</span><span class="score-badge acc">ランタイムコスト0</span></div>
+      <div class="tagline"><span class="tag">境界チェック排除</span><span class="tag">Vecアクセサ</span><span class="tag acc">requires/ensures</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-microchip"></i></div>
+      <h3><span class="num">6</span>証明は最後の機械語まで届く</h3>
+      <p>Rattleコードはコンパイラ中間表現に下ろされ、<b>各バックエンド段階が「プログラムの意味を保存している」ことを証明しながら</b>、最終的なLinux実行ファイルへと降りていきます。検証済みプログラムについては<b>どんな入力・どんなスレッドスケジュールでも未定義動作ゼロ</b>で、mainの契約どおりに動くことが保証されます。</p>
+      <ul>
+        <li>未定義動作を入力・スケジュールに依らず排除</li>
+        <li>意味保存の証明を各バックエンドが担当</li>
+      </ul>
+      <div class="tagline"><span class="tag">意味保存</span><span class="tag acc">未定義動作ゼロ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-gears"></i></div>
+      <h3><span class="num">7</span>x86とLinuxの「形式モデル」</h3>
+      <p>検証の土台として、リポジトリには<b>x86プロセッサとLinuxプロセスの形式モデル</b>が同梱されます。命令デコーダ、メモリ順序、ページング、さらに<b>マニュアルどおりに動かないチップ族の癖</b>までカバー。このモデルは詳細すぎて<b>Linuxが4プロセッサ構成でシェルまで起動し、GCC・Python・Java・NGX・さらにDoomまで動く</b>ほど。Claudeがこのモデルをレッドチーム攻撃し、実ハードウェアとの差分ファジングも行われました。</p>
+      <div class="bubble"><span class="face">🐍</span>形式モデルの上でDOOMが動くの、検証界の「なんでも動く」デモとして最高に楽しい…!</div>
+      <div class="tagline"><span class="tag">x86モデル</span><span class="tag">Linux形式モデル</span><span class="tag acc">レッドチーム検証</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-file-zipper"></i></div>
+      <h3><span class="num">8</span>ショーケース:検証済みzlibデコーダの実力</h3>
+      <p>目玉プロジェクトは<b>検証済みのzlib(圧縮展開)デコーダ</b>。ファイル全体のウォーム展開では<b>libdeflateの約1.5倍速</b>(AMD Zen 5・42個の検証外ファイル)を達成しています。しかも同じ500行の仕様を満たす3つの実装があり、<b>インラインAVX-512アセンブリまで証明済み</b>。ただしこの数字は正直に文脈を読む必要があります。</p>
+      <table class="mini">
+        <tr><th>条件</th><th>結果</th></tr>
+        <tr><td>ウォーム・ファイル全体(42ファイル・AMD Zen 5)</td><td class="hl">libdeflateの約1.5倍</td></tr>
+        <tr><td>新規の4KB小チャンク</td><td class="hl">libdeflateの約1/3に低下</td></tr>
+        <tr><td>READMEの立場</td><td>「より良いzlibを作るのが目的ではない」</td></tr>
+      </table>
+      <div class="tagline"><span class="tag">検証済みzlib</span><span class="tag">libdeflate比1.5倍</span><span class="tag acc">AVX-512まで証明</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-calculator"></i></div>
+      <h3><span class="num">9</span>その他の見せ場3連</h3>
+      <p>zlib以外にも見どころ満載です。</p>
+      <ul>
+        <li><b>超小型の検証済みコンパイラ</b>:式言語の正しさ定理がたった1行——「生成したバイナリはインタプリタと同じ値を印字する」(<code>1 2 add 7 mul neg</code>が-21を印字することまで証明済み)</li>
+        <li><b>レイトレーサー</b>:実数上の物理から浮動小数点・SIMD・スレッド化まで証明</li>
+        <li><b>AnTTの規模感</b>:Lean Mathlibの23万定理超を16コア約6分でチェック</li>
+      </ul>
+      <div class="tagline"><span class="tag">検証済みコンパイラ</span><span class="tag">レイトレーサー</span><span class="tag acc">Mathlib 23万定理</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3><span class="num">10</span>SNSで流れる誇張に注意</h3>
+      <p>「Rustより10倍速いデバッグビルド」「エディットからバイナリまで100ミリ秒」といった主張を見かけるかもしれませんが、<b>これらはREADMEに書かれた「目標」であって計測結果ではない</b>と動画は釘を刺します。こういう投稿を額面通り受け取らないこと、が大事です。</p>
+      <div class="bubble"><span class="face">🐍</span>「目標」と「結果」を混ぜて拡散するポスト、每回どこかに出るから困っちゃう…数字は一次情報で確認しようね。</div>
+      <div class="tagline"><span class="tag">目標でなく結果を見る</span><span class="tag acc">一次情報確認</span></div>
+    </div>
+
+    <!-- ================= セクション3: 実際に書いてみる ================= -->
+    <div class="section-title"><i class="fa-solid fa-laptop-code"></i> 実際に書いてみる</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+      <h3><span class="num">11</span>セットアップ:ぶっちゃけ重い</h3>
+      <p>動作環境は<b>x86-64 Linux(AVX2必須)</b>、RAM 16GB・ディスク約10GB。プリビルドはまだ無く、rattleフォルダでブートストラップスクリプトを実行します。流れは:<b>AnTTを構築 → 最初のコンパイラを組み立て → Rattle自身を何度も再構築し、2回のビルドがバイト単位で一致するまで繰り返す</b>。この最終段階には<b>32GB RAM・12コアで4〜6時間</b>かかるため、「MacBookで週末に遊ぶおもちゃではない」と動画は率直に言い切ります。</p>
+      <div class="badge-line"><span class="score-badge">x86-64 Linux + AVX2</span><span class="score-badge acc">自己再構築でバイト一致</span></div>
+      <div class="tagline"><span class="tag">ブートストラップ</span><span class="tag">ビルド4〜6時間</span><span class="tag acc">要32GB RAM</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-folder-tree"></i></div>
+      <h3><span class="num">12</span>プロジェクトはBazelパッケージ</h3>
+      <p>Rattleプロジェクトはそのまま<b>Bazelパッケージ</b>として構成します。ビルドファイルは標準ライブラリに依存するrattleバイナリを宣言し、ディレクトリは<b>3つに役割分担</b>。出荷するコードと、その裏付けの数学を、別ファイルに分けて保つ設計です。</p>
+      <table class="mini">
+        <tr><th>フォルダ</th><th>中身</th></tr>
+        <tr><td>src</td><td class="hl">コードと契約</td></tr>
+        <tr><td>specs</td><td class="hl">契約が参照する定義</td></tr>
+        <tr><td>proofs</td><td class="hl">証明本体</td></tr>
+      </table>
+      <div class="tagline"><span class="tag">Bazel</span><span class="tag">src/specs/proofs分離</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-code"></i></div>
+      <h3><span class="num">13</span>max関数を証明してみる</h3>
+      <p>2バイトの大きい方を返す関数を書いてみます。まずspecsに「大きい方」の定義をAnTTで1行で書き(<code>x &lt; y なら y、それ以外は x</code>)、次にRattle関数を書きます。本体は<b>Rustとほぼ同じ</b>。新しいのは<code>ensures</code>(結果がlarger定義と一致)と、<b>「停止し、絶対にパニックしない」ことを要求するtotal属性</b>だけです。証明は2行:ifのどちらの分岐が走ったかで場合分けし、両ケースともgrindタクティクが算術を片付けます。</p>
+      <pre class="code"><span class="cm">// specs: larger の定義(1行)</span>
+larger(x, y) = if x &lt; y then y else x
+<span class="cm">// src: Rattle関数(Rust風)</span>
+#[total]  <span class="cm">// 停止保証・パニックなし</span>
+fn max(x: u8, y: u8) -&gt; u8
+  requires(...) ensures(result == larger(x, y))
+  { if x &lt; y { y } else { x } }</pre>
+      <div class="bubble"><span class="face">🐍</span>証明2行!って言われると夢があるけど、裏ではgrindとautoタクティクが頑張ってるんだよね〜。</div>
+      <div class="tagline"><span class="tag">max関数</span><span class="tag">total属性</span><span class="tag acc">grindタクティク</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-bug-slash"></i></div>
+      <h3><span class="num">14</span>ルーチン作業はauto、拒否は丁寧に</h3>
+      <p>メモリ安全性のような定番の性質は、コンパイラが生成するゴールをデフォルトの<b>autoタクティクが自動証明</b>してくれるので手書きは不要。開発中はエディットのたびにdevターゲットを回すと、<b>未証明ゴールが名前付きで一覧表示</b>されます。例えばバイト型への和が255で収まらない式は「goal overflow_add_result(1行目)が未証明」と拒否。<b>ゴールが偽なら直すべきは証明ではなくコード</b>——これがRattleの哲学です。ビルドがexit 0で終わると、<b>検証済み実行ファイル(verdict)</b>と、証明が前提とした全リストを載せた<b>axiomsファイル</b>が出力されます。</p>
+      <div class="tagline"><span class="tag">autoタクティク</span><span class="tag">未証明ゴール一覧</span><span class="tag acc">verdict + axioms</span></div>
+    </div>
+
+    <!-- ================= セクション4: エージェントと正直な話 ================= -->
+    <div class="section-title"><i class="fa-solid fa-robot"></i> エージェントの時代と「正直な話」</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+      <h3><span class="num">15</span>Claude Codeは最初にskillを読む</h3>
+      <p>リポジトリには<b>エージェント用skill(Rattle用とAnTT用の2種)</b>が同梱され、リポをClaude Codeで開くとagentsファイルが「何か書く前にrattle skillを読め」と指示します。skillの教えは明快です:<b>スペック→コード→契約の順で書く。すべてのループに不変条件を与える。手書き証明の前に自動タクティクを試す。そしてビルドを通すために契約を弱めない</b>。</p>
+      <div class="tagline"><span class="tag">Claude Code</span><span class="tag">エージェントskill</span><span class="tag acc">契約を弱めない</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-scale-unbalanced"></i></div>
+      <h3><span class="num">16</span>脇が甘い話:証明が「信頼」するもの</h3>
+      <p>ここからが動画の白眉、Threat Model(脅威モデル)にAnthropic自身が書いた正直な話です。<b>証明は「信頼するもののリスト」が正しい限りでしか有効でなく、そのリストはまだ長い</b>のです。</p>
+      <table class="mini">
+        <tr><th>信頼対象</th><th>実態</th></tr>
+        <tr><td>AnTTのカーネル・エラボレータ</td><td class="hl">新規・2026年12月にAIエージェントが執筆。人間は一行ずつ読んでいない</td></tr>
+        <tr><td>フロントエンド/定理文/x86モデル/ドライバ/ビルド</td><td class="hl">すべて信頼の上に載る</td></tr>
+        <tr><td>Rattle実行ファイル自体</td><td class="hl">未検証(AnTTとmuslをリンク)。foreign関数は「信仰」対象</td></tr>
+        <tr><td>公理</td><td class="hl">偽の公理1つで全保証が消失</td></tr>
+      </table>
+      <p>さらに<b>契約自体が人を誤解させうる</b>例も提示されています(特定のパターンが新しい変数を束縛して何にでもマッチし、「厳しそうに見えて何も検査していない」契約になる等)。AIエージェントによるレッドチームでは、フロントエンド約40件・foreign対応約10件・誤解を招く契約12件超の問題が発見されました。公開翌日の「3つの予期しないパース」問題も、実際は<b>すべて「正当なコードを誤って拒否する」偽陰性</b>で、間違ったプログラムを証明にすり抜けさせるものではありませんでした——つまりバグは<b>未検証の縁の側</b>に出る設計どおり、というのがポイントです。</p>
+      <div class="bubble"><span class="face">🐍</span>「何を信頼しているか」を自分で言語化するドキュメントを最初から出すの、誠実すぎて逆に信頼できる…。</div>
+      <div class="tagline"><span class="tag">Threat Model</span><span class="tag">信頼の輪</span><span class="tag acc">偽陰性バグ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-lightbulb"></i></div>
+      <h3><span class="num">17</span>なぜAnthropicはこれを作ったのか</h3>
+      <p>READMEの答えは単純明快です。<b>「言語モデルがほとんどのコードを書く時代には、形式検証が決定的に重要になる」</b>。今日はAIがコードを書き、人間が全行をレビューするしかない。Rattleの世界では<b>モデルがコードと証明の両方を書き、チェッカーが成り立たないものを拒否し、人間は契約(約束)だけを読めばよい</b>。人間のレビュー対象が「全行」から「契約」に縮む、これが賭けの核心です。</p>
+      <div class="tagline"><span class="tag">LLM時代の形式検証</span><span class="tag">レビュー=契約読み</span><span class="tag acc">人間の役割変化</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-flag-checkered"></i></div>
+      <h3><span class="num">18</span>まとめ:今スイッチすべき?しないべき?</h3>
+      <table class="mini">
+        <tr><th>観点</th><th>判断</th></tr>
+        <tr><td>本番投入</td><td class="hl">まだダメ。x86 Linux限定・メンテなし・セキュリティ監査なし(Anthropic自身も勧めていない)</td></tr>
+        <tr><td>学ぶ価値</td><td class="hl">非常に高い。AIがコード+証明を共に書く未来の実物サンプル</td></tr>
+        <tr><td>動画の結論</td><td class="hl">「切替は不要、しかしこの賭けは実に賢い。今後が楽しみ」</td></tr>
+      </table>
+      <p>「モデルがコードと証明を書き、人間は約束だけを確認する」——AIが書いたコードの正しさを<b>テストでもレビューでもなく数学で保証する</b>という方向への賭けとして、Rattleは2026年末の最重要リリースの一つです。研究プレビューの位置づけと信頼基盤の大きさを理解した上で、今のうちに触っておく価値は十分にあります。詳細はAI Code Kingの動画本編でどうぞ。</p>
+      <div class="bubble"><span class="face">🐍</span>ガラガラヘビの尾は「危険を先に知らせる合図」。Rattleも、怪しいコードが動く前にコンパイル時に鳴らして教えてくれるんだよ。みんなも契約の威力、感じてみてね〜。</div>
+      <div class="tagline"><span class="tag">Rattle</span><span class="tag">研究プレビュー</span><span class="tag acc">AI × 形式検証</span></div>
+    </div>
+
+  </div><!-- /section-layout -->
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <h2><i class="fa-brands fa-youtube" style="color:#F3C77B;"></i> 動画で詳しく!</h2>
+    <p>AI Code King「You're not getting it.. Rattle is an OS to make sure your AI writes good code!」</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=3zoYeQTMYRA" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> YouTubeで視聴する</a>
+    <div><small>動画URL: <a href="https://www.youtube.com/watch?v=3zoYeQTMYRA" target="_blank" rel="noopener">https://www.youtube.com/watch?v=3zoYeQTMYRA</a></small></div>
+    <div style="margin-top:10px;"><small>📄 本インフォグラフィックは動画の文字起こし・説明欄およびanthropics/rattle公式リポジトリの公開情報に基づいて要約・整理したものです。詳細は動画本編および公式情報をご確認ください。</small></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  cards.forEach(function (c) { observer.observe(c); });
+})();
+</script>
+</body>
+</html>

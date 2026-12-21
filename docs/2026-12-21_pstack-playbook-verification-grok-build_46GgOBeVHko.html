@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>『pstack』徹底解説 — 開発の手順と検証を強化するCursor/Grok Buildプラグイン | まさおAIじっくり解説ch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: ペルシャブルー × ライムグリーン × リネンホワイト (既存のワインレッド×シャンパンゴールド・ロイヤルブルー×レッド・オレンジ×ティール・ナイトネイビー×アクア×コーラル・ディープパープル×アンバー・エメラルド×ハニー・コバルト×サンバースト・サクラ×ピーチ×ベリー・ラベンダー×ラズベリー・ディープフォレスト×マスタード・ローズクォーツ×ディープティール・ずんだ×さくら・キャラメル×ミント×アイボリーは回避) === */
+  --persia: #2B4C7E;    /* ペルシャブルー: メイン */
+  --lime: #7CB342;      /* ライムグリーン: サブ */
+  --deepp: #1C3357;
+  --linen: #F6F9F0;     /* リネンホワイト: 背景 */
+  --card: #FFFFFF;
+  --ink: #2A2F33;
+  --muted: #6E7A76;
+  --tag-blue: #E8EEF6;
+  --tag-lime: #EDF5DF;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--linen);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(43,76,126,0.10) 0%, rgba(124,179,66,0.10) 50%, rgba(43,76,126,0.07) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+}
+.header-icon { font-size: 6rem; color: var(--persia); animation: fa-bounce 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 34px; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--deepp); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--lime); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--deepp);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--lime);
+  margin-top: 18px;
+}
+.section-title i { color: var(--lime); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(43,76,126,0.13);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--lime);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(43,76,126,0.24); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--persia); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--deepp); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--persia); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card b { color: var(--persia); }
+.section-card ul { margin: 4px 0 8px 20px; font-size: 14px; }
+.section-card li { margin-bottom: 4px; }
+/* === 吹き出し === */
+.bubble {
+  position: relative;
+  background: var(--tag-lime);
+  border: 2px dashed var(--lime);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14px;
+  color: #4E6B1E;
+}
+.bubble.yomogi {
+  background: var(--tag-blue);
+  border: 2px dashed var(--persia);
+  color: #2B4C7E;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--lime);
+}
+.bubble.yomogi::before { border-bottom-color: var(--persia); }
+.bubble .face { margin-right: 4px; }
+/* === ミニ表 === */
+table.mini { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 8px; }
+table.mini th, table.mini td { border: 1px solid #C9D6C0; padding: 5px 8px; text-align: left; }
+table.mini th { background: var(--tag-blue); color: var(--deepp); font-weight: bold; }
+table.mini tr:nth-child(even) td { background: #F4F8EE; }
+table.mini td.hl { color: var(--persia); font-weight: bold; }
+/* === タグ === */
+.tagline { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+.tag {
+  background: var(--tag-blue); color: var(--deepp);
+  border-radius: 999px; padding: 2px 12px; font-size: 12.5px; font-weight: bold;
+}
+.tag.acc { background: var(--tag-lime); color: #4E6B1E; }
+/* === フッター === */
+.footer {
+  text-align: center; margin-top: 36px; padding: 32px 20px;
+  background: linear-gradient(135deg, rgba(43,76,126,0.08), rgba(124,179,66,0.10));
+  border-radius: 24px;
+}
+.footer h2 { font-family: 'Kaisei Decol', serif; font-size: 24px; color: var(--deepp); margin-bottom: 8px; }
+.footer .watch {
+  display: inline-block; margin: 12px 0 10px; padding: 12px 34px;
+  background: var(--persia); color: #fff; text-decoration: none;
+  border-radius: 999px; font-size: 17px; font-weight: bold;
+  box-shadow: 0 6px 16px rgba(43,76,126,0.3); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: translateY(-2px) scale(1.03); background: var(--deepp); }
+.footer a { color: var(--deepp); }
+@media (max-width: 1100px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 640px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-layer-group"></i></span>
+    <h1>開発の手順と検証を強化する『pstack』を徹底解説<br>〜 1ヶ月使い込んで分かった押さえるべき3点 〜</h1>
+    <div class="subtitle">【今話題】Cursor出身の開発者potetoさんのプラグインを、Grok BuildのProjectsとの関係から全体像で解説 — まさおAIじっくり解説ch</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i> 2026年12月21日公開 | 🎥 まさおAIじっくり解説ch | <a href="https://www.youtube.com/watch?v=46GgOBeVHko" target="_blank" rel="noopener" style="color:var(--deepp);">YouTubeで見る</a></div>
+  </div>
+
+  <div class="section-layout">
+
+    <!-- ================= その1: pstackの正体と結論 ================= -->
+    <div class="section-title"><i class="fa-solid fa-circle-info"></i> その1: pstackの正体と動画の結論(0:00〜5:16)</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-cubes-stacked"></i></div>
+      <h3><span class="num">1</span>今回の主役: potetoさんのプラグイン集「pstack」</h3>
+      <p>この動画で徹底解説されるのは、<b>Cursor出身の開発者poteto(ポテト)さん</b>が作ったプラグイン集<b>「pstack」</b>です。コードエージェントに<b>開発の手順(プレイブック)</b>と<b>検証の作法</b>を与えることで、AIに丸投げした開発の品質を底上げする役割を持ちます。</p>
+      <p>前提となる出来事がひとつ。Cursorは公式に<b>「Cursor is now Grok Build」</b>と発表され、Grok Buildへと移行しました。pstackはCursor公式のプラグイン集として公開されており(<span style="font-size:13px;">github.com/cursor/plugins の pstack</span>)、この移行を挟んで一気に注目を集めているのが今話題の背景です。</p>
+      <div class="bubble yomogi"><span class="face">🥔</span>「AIに作らせっぱなし」を卒業したい人たちの目が、potetoさんのプラグイン集に集まってるんだ。</div>
+      <div class="tagline"><span class="tag">pstack</span><span class="tag acc">potetoさん</span><span class="tag">Cursor→Grok Build</span><span class="tag">プラグイン集</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-door-closed"></i></div>
+      <h3><span class="num">2</span>気になるのに、なかなか手が出ない理由</h3>
+      <p>pstackは「話題だから触ってみたい」と思う人が多い一方で、実際に導入に踏み込む人はまだ多くない、と動画は冒頭で指摘します。</p>
+      <ul>
+        <li>プレイブック・スキル・プリンシプルと<b>部品の数が多く</b>、全体像が掴みにくい</li>
+        <li>Grok BuildのProjectsなど<b>前提となる仕組み</b>の理解が必要</li>
+        <li>自分の今の環境を<b>どこまで乗り換えるべきか</b>判断が難しい</li>
+      </ul>
+      <p>そこで動画は「押さえるべき3点」に絞って整理していきます。</p>
+      <div class="bubble"><span class="face">🤔</span>「良さそう」までは分かるけど、最初の一歩が重い…。その壁を壊すのがこの解説なんだ。</div>
+      <div class="tagline"><span class="tag">導入の壁</span><span class="tag acc">全体像の把握</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-lightbulb"></i></div>
+      <h3><span class="num">3</span>結論: 全部乗り換えなくていい</h3>
+      <p>まさおさんの結論は冒頭で示されています。<b>pstackに全部乗り換えなくても、「確かめてから出す」仕組みを自分のハーネスに取り入れれば十分</b>。</p>
+      <p>「押さえるべき3点」(2:51〜)として整理されるのは、pstackの価値の中心が<b>乗り換え</b>ではなく<b>検証の作法の輸入</b>にある、という視点です。</p>
+      <div class="bubble yomogi"><span class="face">✅</span>全部入れ替える「引っ越し」じゃなくて、良い仕組みだけ「輸入」する。それがこの動画の着地地点なんだよ。</div>
+      <div class="tagline"><span class="tag">確かめてから出す</span><span class="tag acc">ハーネスへの輸入</span><span class="tag">押さえるべき3点</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-flask"></i></div>
+      <h3><span class="num">4</span>1ヶ月使い込んだ実体験ベースの解説</h3>
+      <p>この動画の説得力の源は、<b>チームで実際に1ヶ月pstackを試した経緯</b>(3:58〜)を踏まえていることです。触ってみた印象・運用してみて分かった点・続けたくなる点が語られます。</p>
+      <p>「なぜpstackは今話題になっているのか」(5:16)についても、Grok Buildへの移行とpotetoさんの検証へのこだわりという文脈から説明されます。</p>
+      <div class="bubble"><span class="face">🔬</span>「聞いた話」じゃなくて「1ヶ月使った話」。だから判断材料になるんだ。</div>
+      <div class="tagline"><span class="tag">1ヶ月の実運用</span><span class="tag acc">チームでの検証</span></div>
+    </div>
+
+    <!-- ================= その2: 全体像 ================= -->
+    <div class="section-title"><i class="fa-solid fa-diagram-project"></i> その2: 全体像 — Grok Bot・Projects・pstackの関係(5:34〜9:17)</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-sitemap"></i></div>
+      <h3><span class="num">5</span>まず全体像: 3つの要素はどう繋がるのか</h3>
+      <p>動画の中心テーマは「pstack単体」ではなく、<b>Grok Bot・Projects・pstackの関係を全体像で捉えること</b>(5:34)です。整理すると次の3層になります。</p>
+      <table class="mini">
+        <tr><th>レイヤー</th><th>要素</th><th>役割</th></tr>
+        <tr><td>指揮役</td><td class="hl">Grok Bot</td><td>コーディネーターとして仕事を割り振る</td></tr>
+        <tr><td>作業場</td><td class="hl">Projects(Grok Build)</td><td>ワーカーごとの実行環境を用意する</td></tr>
+        <tr><td>知恵</td><td class="hl">pstack</td><td>手順(プレイブック)と検証の作法を与える</td></tr>
+      </table>
+      <p>この構図が分かると「pstackをどこに置くものか」が一気に明確になります。</p>
+      <div class="bubble"><span class="face">🗺️</span>個々の道具の説明じゃなくて「地図」から見せるのが徹底解説スタイルなんだ。</div>
+      <div class="tagline"><span class="tag">全体像</span><span class="tag acc">Grok Bot</span><span class="tag">Projects</span><span class="tag">pstack</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-users-gear"></i></div>
+      <h3><span class="num">6</span>Grok BuildとProjects: コーディネーターとワーカー</h3>
+      <p>Grok Build(旧Cursor)のProjectsでは、<b>コーディネーターが全体を指揮し、ワーカーが個々のタスクを実行する</b>構成が基本です(6:37)。</p>
+      <ul>
+        <li>コーディネーター: タスクを分解してワーカーに割り当てる</li>
+        <li>ワーカー: 割り当てられた作業を各自の環境で進める</li>
+      </ul>
+      <p>「1人のAIに全部やらせる」のではなく、<b>役割分担させる</b>のがこの仕組みの肝です。</p>
+      <div class="bubble yomogi"><span class="face">👷</span>現場の職人さんたちに、作業ごとに専用の環境と手順書を渡すイメージなんだよ。</div>
+      <div class="tagline"><span class="tag">コーディネーター</span><span class="tag acc">ワーカー分担</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+      <h3><span class="num">7</span>Projectsとpstackが「それぞれ持っている物」</h3>
+      <p>7:29では、Projects側が持つ物とpstack側が持つ物が対比して整理されます。Projectsは<b>実行環境側の仕組み</b>、pstackは<b>動かし方の知識側</b>と役割が分かれます。</p>
+      <p>つまりpstackはProjectsの置き換えではなく<b>補完</b>であり、両者は組み合わせて初めて「手順に従い、検証を通して動く開発ライン」になります。</p>
+      <div class="bubble"><span class="face">🧰</span>作業場(Projects)と作業マニュアル(pstack)は別物。揃って初めてまわるんだ。</div>
+      <div class="tagline"><span class="tag">環境側</span><span class="tag acc">知識側</span><span class="tag">補完関係</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-server"></i></div>
+      <h3><span class="num">8</span>ワーカーごとに割り当てられる仮想マシン</h3>
+      <p>8:59では、Projectsのワーカーには<b>1つずつ仮想マシンが割り当てられる</b>点が解説されます。ワーカー同士が同じ環境を奪い合わず、それぞれのVM上で独立して作業できます。</p>
+      <p>並行して仕事を進められる反面、<b>環境の数だけリソースが動く</b>という後の「使用量」の話(16:52)にも繋がっていきます。</p>
+      <div class="bubble"><span class="face">🖥️</span>1人1台の作業PCが自動で用意される感じ。便利さと電気代(使用量)は表裏なんだ。</div>
+      <div class="tagline"><span class="tag">ワーカーごとのVM</span><span class="tag acc">並列実行</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-boxes-packing"></i></div>
+      <h3><span class="num">9</span>pstackの中身: 部品の数を見る</h3>
+      <p>9:17でpstackを構成する部品の規模が示されます。単一のツールではなく、<b>3種類の部品の詰め合わせ</b>です。</p>
+      <table class="mini">
+        <tr><th>部品</th><th>数</th><th>役割</th></tr>
+        <tr><td class="hl">プレイブック</td><td>22</td><td>開発の手順書</td></tr>
+        <tr><td class="hl">スキル</td><td>36</td><td>個別の能力・検証術</td></tr>
+        <tr><td class="hl">プリンシプル</td><td>24</td><td>守るべき原則</td></tr>
+      </table>
+      <p>「手を出しにくい」と感じる最大の理由がこの規模感で、<b>全部覚える必要はない</b>のが動画のスタンスです。</p>
+      <div class="tagline"><span class="tag">22/36/24</span><span class="tag acc">3種の部品</span></div>
+    </div>
+
+    <!-- ================= その3: プレイブックと検証 ================= -->
+    <div class="section-title"><i class="fa-solid fa-list-check"></i> その3: pstackの中身 — プレイブックと検証(10:23〜15:02)</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-route"></i></div>
+      <h3><span class="num">10</span>/poteto-mode: プレイブックを選んで進める仕組み</h3>
+      <p>pstackの使い方の中心になるのが<b>/poteto-mode</b>(10:23)です。<b>モードを指定すると、それに応じたプレイブック(手順書)が選択され</b>、その手順に沿ってエージェントが作業を進めます。</p>
+      <p>開発者がやるべきは「このタスクはどの手順で進めるか」をモードで指し示すこと。コードの細かい指示より、<b>手順の選択</b>に意志を込めるのがpstack流の使い方です。</p>
+      <div class="bubble"><span class="face">🧭</span>「どう作って」ではなく「どの手順で進めて」と伝える。発想の転換ポイントなんだよ。</div>
+      <div class="tagline"><span class="tag">/poteto-mode</span><span class="tag acc">手順の選択</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-bullseye"></i></div>
+      <h3><span class="num">11</span>プロンプトが雑だと、手順書の選び方を外す</h3>
+      <p>11:07では重要な注意点が挙げられます。<b>出すプロンプト(指示)が雑だと、適切なプレイブックの選択をエージェントが外してしまう</b>のです。</p>
+      <ul>
+        <li>やりたいことの粒度・文脈が不明瞭だと誤選択に</li>
+        <li>手順書が立派でも、入口の指示で品質が決まる</li>
+      </ul>
+      <p>「道具を揃えたから安心」ではなく<b>指示の質</b>が引き続き効いてくる場面です。</p>
+      <div class="bubble"><span class="face">🎯</span>最高のレシピ集でも、注文が「なんか美味しいやつ」だと失敗しちゃうんだ。</div>
+      <div class="tagline"><span class="tag">プロンプト精度</span><span class="tag acc">誤選択リスク</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-book-open"></i></div>
+      <h3><span class="num">12</span>押さえておきたい主なプレイブック7つ</h3>
+      <p>11:30では、22あるプレイブックのうち<b>押さえておきたい主な7つ</b>が紹介されます。全部を眺めるより、よく使う定番から覚えるのが現実的なルートです。</p>
+      <p>動画では各プレイブックの目的と使いどころが順に解説され、「自分の開発フローのどの位置に置くものか」を判断する材料になります。</p>
+      <div class="bubble yomogi"><span class="face">📖</span>22冊全部読む必要はない。まずは7冊の定番から。学習コストが一気に下がるんだよ。</div>
+      <div class="tagline"><span class="tag">定番7つ</span><span class="tag acc">優先して習得</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
+      <h3><span class="num">13</span>全プレイブックに共通する「結果を確かめる」フェーズ</h3>
+      <p>12:06で指摘されるのが、pstackのプレイブックに共通する構造です。どの手順にも<b>最後に「結果を確かめる」フェーズ</b>が組み込まれています。</p>
+      <ul>
+        <li>作る→動かす→<b>確かめる</b>、の3段がワンセット</li>
+        <li>「出力された」で終わらず「正しいか」まで責任を持つ</li>
+      </ul>
+      <p>これこそがpstackの思想の核心で、まさおさんが「取り入れるべき」と言う部分です。</p>
+      <div class="bubble"><span class="face">🔍</span>手順の違いはあっても、最後の「確かめる」だけは全員通る。pstackの魂なんだ。</div>
+      <div class="tagline"><span class="tag">検証フェーズ</span><span class="tag acc">pstackの核心</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-shield-halved"></i></div>
+      <h3><span class="num">14</span>確かめずにプルリクエストにしない: 検証スキル</h3>
+      <p>13:10ではpstackの検証スキルの柱が示されます。<b>確かめていない成果物をプルリクエスト(提出)にしない</b>という鉄則です。</p>
+      <p>AIにコードを書かせた後に、ビルド・テスト・動作確認を通してから人のレビューに回す。この<b>「通ってから出す」ゲート</b>を設けることが、事故を減らす一番効く仕掛けです。</p>
+      <div class="bubble yomogi"><span class="face">🛡️</span>「たぶん動く」でPRを出さない。この一言がチームの品質を守るんだよ。</div>
+      <div class="tagline"><span class="tag">検証スキル</span><span class="tag acc">PR前のゲート</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+      <h3><span class="num">15</span>最初に覚えたい6つのスキル</h3>
+      <p>スキルは36個ありますが、13:54では<b>最初に覚えたい6つ</b>に絞って紹介されます。検証まわりを中心に、日常の開発で最も効くものから順に拾う構成です。</p>
+      <p>「36個全部」から「まず6個」への絞り込みは、pstackを学習コスト小さく導入するための現実的な入口になります。</p>
+      <div class="bubble"><span class="face">🎒</span>入門パックは6個から。残りは使っているうちに自然と覚えられるんだ。</div>
+      <div class="tagline"><span class="tag">入門6スキル</span><span class="tag acc">検証が中心</span></div>
+    </div>
+
+    <!-- ================= その4: 実例・課題・まとめ ================= -->
+    <div class="section-title"><i class="fa-solid fa-flag-checkered"></i> その4: 実例・課題・そして結論(15:02〜18:23)</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-bolt-lightning"></i></div>
+      <h3><span class="num">16</span>実例: プロンプト1通で性能を改善・寝ている間に任せる</h3>
+      <p>15:02の実例パートでは、<b>プロンプト1通だけでエージェントの性能を改善する</b>様子が示されます。作り込んだハーネスの上なら、指示1本の投入が大きな改善に繋がることが実演されます。</p>
+      <p>15:39では<b>「寝ている間に任せて、翌朝に確かめる」</b>という運用スタイルも紹介。夜のうちにAIが作業を進め、朝に結果を検証して受け取る。まさに「確かめてから出す」が回るサイクルです。</p>
+      <div class="bubble"><span class="face">🌙</span>寝てる間に現場が回ってて、朝に検収だけする。夢の開発リズムなんだよ。</div>
+      <div class="tagline"><span class="tag">1通の改善</span><span class="tag acc">夜まかせ朝確認</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-network-wired"></i></div>
+      <h3><span class="num">17</span>課題: 使用量・すり合わせは避けられない</h3>
+      <p>良い面だけでなく、運用上の課題も率直に挙げられます。</p>
+      <ul>
+        <li><b>使用量の消費が激しい</b>(16:52): VMで並走するワーカーの分だけ消費が膨らむ</li>
+        <li><b>人の準備が先</b>(17:23): 要件やデザインのすり合わせは、人が先に整えておく必要がある</li>
+      </ul>
+      <p>16:19ではGrok Botから<b>複数のプロジェクトに仕事を振り分ける</b>使い方も解説されます。</p>
+      <div class="bubble yomogi"><span class="face">⛽</span>強力な分だけ「燃費」と「下準備」は覚悟が必要。ここを知ってると導入後のギャップがないよ。</div>
+      <div class="tagline"><span class="tag">消費量</span><span class="tag acc">人の下準備</span><span class="tag">複数プロジェクト</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-hand-holding-heart"></i></div>
+      <h3><span class="num">18</span>まとめ: 僕はpstackに乗り換えない</h3>
+      <p>18:23の結論は<b>「僕はpstackに乗り換えない」</b>。しかし否定的ではありません。<b>pstackの仕組み(特に「確かめてから出す」)を自分の環境に取り入れる</b>(17:45)方針です。</p>
+      <p>1ヶ月の実運用で見えたのは、全部乗り換えより「検証の作法だけ輸入する」が合理的という判断。<b>あなたのハーネスにも「確かめる」フェーズを足す</b>のが、この動画から持ち帰る一番の収穫です。</p>
+      <div class="bubble"><span class="face">🌟</span>pstackは「答え」じゃなくて「ヒント」。あなたの道具箱に検証の作法だけ入れたら、それで十分なんだ。</div>
+      <div class="tagline"><span class="tag">乗り換えない</span><span class="tag acc">作法だけ輸入</span><span class="tag">確かめてから出す</span></div>
+    </div>
+
+  </div><!-- /section-layout -->
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <h2><i class="fa-brands fa-youtube" style="color:var(--lime);"></i> 動画で詳しく!</h2>
+    <p>まさおAIじっくり解説ch「【今話題】開発の手順と検証を強化する『pstack』を徹底解説！1ヶ月使い込んで分かった押さえるべき3点」</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=46GgOBeVHko" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> YouTubeで視聴する</a>
+    <div><small>動画URL: <a href="https://www.youtube.com/watch?v=46GgOBeVHko" target="_blank" rel="noopener">https://www.youtube.com/watch?v=46GgOBeVHko</a></small></div>
+    <div style="margin-top:10px;"><small>📄 本インフォグラフィックは動画の説明欄・タイムライン(0:00〜19:54の各チャプター)に基づいて要約・整理したものです。文字起こしが取得できなかったため、各チャプターの詳細な口頭説明は含んでいません。pstackの部品数(プレイブック22・スキル36・プリンシプル24)や /poteto-mode などの固有名詞は説明欄の表記に基づきます。関連リンク: pstack(github.com/cursor/plugins/tree/main/pstack)、Cursor is now Grok Build(grok.com/news)。12月23日には無料の「Claude Code クリスマスイブイブ研修会」も開催予定です(動画説明欄参照)。</small></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  cards.forEach(function (c) { observer.observe(c); });
+})();
+</script>
+</body>
+</html>

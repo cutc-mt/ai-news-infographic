@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Switch Roomsで複数エージェントが一つの部屋で協働 | AI Code King</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: ピスタチオグリーン × ダークチョコレート × アイボリー (既存docsの配色: フォレストグリーン×アプリコット、コバルト×コーラル、パイングリーン×コーラル、バナナイエロー×オリーブ、マサラレッド×サフラン、ミッドナイトネイビー×アンバー、カシス×パウダーブルー、ティール系、バーガンディ×シャンパン、カーボン×ミント等を回避した新規組み合わせ) === */
+  --pistachio: #7C9A4D;      /* ピスタチオグリーン: メイン */
+  --choco: #6B4226;          /* ダークチョコレート: アクセント */
+  --ivory: #F6F2E7;          /* アイボリー: 背景 */
+  --pistachio-deep: #566E33;
+  --card: #FFFFFF;
+  --ink: #2E2A24;
+  --muted: #7E7568;
+  --tag-b: #E7EFDA;
+  --tag-c: #F1E4D3;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--ivory);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(124,154,77,0.14) 0%, rgba(107,66,38,0.10) 50%, rgba(124,154,77,0.14) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+  border-bottom: 5px solid var(--choco);
+}
+.header-icon { font-size: 6rem; color: var(--pistachio); animation: fa-float 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 34px; color: var(--pistachio-deep); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--choco); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--pistachio); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--pistachio-deep);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--choco);
+  margin-top: 18px;
+}
+.section-title i { color: var(--choco); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(86,110,51,0.14);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--pistachio);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(86,110,51,0.24); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--pistachio); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--pistachio-deep); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--pistachio); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.win-badge {
+  display: inline-block; background: var(--choco); color: #fff;
+  border-radius: 10px; padding: 1px 10px; font-size: 12.5px; font-weight: bold; margin-left: 6px; vertical-align: middle;
+}
+/* === ふきだし(案内人のつぶやき) === */
+.bubble {
+  position: relative;
+  background: var(--tag-c);
+  border: 2px dashed var(--choco);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #6B4226;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--choco);
+}
+.bubble .face { margin-right: 4px; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-b); color: #4A5F2A;
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-c); color: #6B4226; }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--pistachio-deep); color: #F2F5E9; border-radius: 24px;
+}
+.footer a { color: #E7C9A0; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--choco); color: #fff;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.35); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #CDD9B8; }
+/* === アニメーション === */
+@keyframes fa-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-door-open"></i></span>
+    <h1>Switch Roomsでエージェントチームが<br>一つの部屋で協働する時代</h1>
+    <div class="subtitle">AI Code King ／ Claude CodeとGoogle Antigravityを同じルームに集め、コンテキストを「セッション」から「チーム」へ——無料&オープンソースのSwitch Roomsを実バグ修正まで実演する解説動画</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i>2026年12月23日公開</div>
+  </div>
+
+  <!-- ================= 序章 ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-book-open-reader"></i>序章｜Switch Roomsとは何か</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-flag-checkered"></i></div>
+      <h3><span class="num">1</span>「コンテキストはルームに宿る」</h3>
+      <p>Switch AIが発表したSwitch Roomsは、あなた自身、チームメイト、そして既に使っているコーディングエージェントを「共有ルーム」に集める仕組み。これまでエージェントごとのセッションの中に閉じ込められていたコンテキスト(文脈)が、ルームという共有空間に移り、チーム全員と全エージェントが同じ情報を見られるようになる。</p>
+      <ul>
+        <li>人間・チームメイト・エージェントが同じ部屋に集う</li>
+        <li>文脈が単一セッションに閉じなくなる</li>
+        <li>無料かつオープンソースで公開中</li>
+      </ul>
+      <div class="bubble"><span class="face">🤔</span>「せっかくエージェントが調べたことを、別のエージェントがもう一度調べ直す」——あの無駄がルームひとつで消える、というのが出発点なんだ。</div>
+      <div class="tagline"><span class="tag">Switch Rooms</span><span class="tag">共有コンテキスト</span><span class="tag acc">無料・OSS</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-plug-circle-bolt"></i></div>
+      <h3><span class="num">2</span>自前エージェントなし、既存ツールを接続</h3>
+      <p>Switchは独自のエージェントを同梱しない。Claude Code、Codex、Google Antigravity、Cursor、OpenCodeなど、日ごろ使っているコーディングエージェントをそのままルームに接続する。作業の途中でエージェントを切り替えても、コンテキストはルーム側に残るので、引き継ぎが壊れないのがポイントだ。</p>
+      <ul>
+        <li>Claude Code / Codex / Antigravity / Cursor / OpenCode対応</li>
+        <li>エージェントを乗り換えても文脈は保持</li>
+        <li>「切り替える(switch)」名前の由来でもある</li>
+      </ul>
+      <div class="tagline"><span class="tag">マルチエージェント接続</span><span class="tag">エージェント乗り換え</span><span class="tag acc">コンテキスト保持</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-desktop"></i></div>
+      <h3><span class="num">3</span>Switch Console 0.42.1をインストール</h3>
+      <p>動画ではMacにSwitch Console 0.42.1をインストールするところからスタート。対応プラットフォームはmacOS、Linux、Windowsの三つ。初回起動時の「On this computer」(このコンピュータ上での初期化)には約1分30秒かかったが、以降はすぐに使い始められる。</p>
+      <ul>
+        <li>macOS / Linux / Windowsに対応</li>
+        <li>初回セットアップは約1分30秒</li>
+        <li>バージョンは動画時点で0.42.1</li>
+      </ul>
+      <div class="tagline"><span class="tag">Switch Console</span><span class="tag">0.42.1</span><span class="tag acc">マルチプラットフォーム</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-robot"></i></div>
+      <h3><span class="num">4</span>switch-buddyとチャットでセットアップ</h3>
+      <p>ルームやエージェントの作成は、セットアップ支援エージェント「switch-buddy」とのチャットで進められる。「Bug Triageエージェントを作って」のように話しかければ手順を案内してくれるが、何かを作成する前には必ず人間の承認を求める設計になっており、勝手に環境が書き換わることはない。</p>
+      <ul>
+        <li>チャットでエージェント・ルームを構築</li>
+        <li>switch-buddy自身も作成前に承認を要求</li>
+        <li>意図しない変更は起こらない設計</li>
+      </ul>
+      <div class="bubble"><span class="face">🤖</span>セットアップを頼む側のエージェントですら「作ってもいい？」と聞いてくる。この慎重さが安心感に直結するね。</div>
+      <div class="tagline"><span class="tag">switch-buddy</span><span class="tag">チャット式セットアップ</span><span class="tag acc">承認ゲート</span></div>
+    </div>
+
+    <!-- ================= ルーム構築 ================= -->
+    <div class="section-title"><i class="fa-solid fa-diagram-project"></i>構築｜二人のエージェントと共有の知識</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-bug"></i></div>
+      <h3><span class="num">5</span>Claude CodeにBug Triage(トリアージ)役</h3>
+      <p>まずswitch-buddyに頼んで、Claude Code上に「Bug Triage」エージェントを設定。役割はバグ報告を受け取り、コードを調べて根本原因(ルートコーズ)を特定すること。修正は行わず、診断に専任する「切り分け担当」としてルームに加わる。</p>
+      <ul>
+        <li>Claude Code上に診断専任エージェントを配置</li>
+        <li>バグ報告から根本原因の特定を担当</li>
+        <li>修正工程とは役割を分離</li>
+      </ul>
+      <div class="tagline"><span class="tag">Bug Triage</span><span class="tag">Claude Code</span><span class="tag acc">診断担当</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+      <h3><span class="num">6</span>Google AntigravityにFixer(修復)役</h3>
+      <p>次に、Google Antigravity側には「Fixer」エージェントを設定。診断結果を受けて実際にコードを直す修復担当だ。こうして異なるブランド、異なるランタイムのエージェント2体が同じルームに並び、役割分担して働くチームが出来上がる。</p>
+      <ul>
+        <li>Antigravity上に修復専任エージェントを配置</li>
+        <li>診断結果を受けてコードを修正</li>
+        <li>異なるエージェント同士の分業を実現</li>
+      </ul>
+      <div class="bubble"><span class="face">🔀</span>Claude Codeが調べて、Antigravityが直す。メーカーの垣根を越えた「エージェントの共同作業」が普通に動くのは新鮮だよ。</div>
+      <div class="tagline"><span class="tag">Fixer</span><span class="tag">Google Antigravity</span><span class="tag acc">修復担当</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-file-lines"></i></div>
+      <h3><span class="num">7</span>共有指示と「Coupon rules」文書</h3>
+      <p>ルームには全員(人間もエージェントも)が従う共有インストラクションを設定。さらにプロジェクトのクーポン規則をまとめた「Coupon rules」ドキュメントをルームに添付し、エージェントたちが仕様を推測せずドキュメントに基づいて判断できるようにした。知識がルームに置かれるため、誰も都度説明し直す必要がない。</p>
+      <ul>
+        <li>ルーム全体への共有インストラクション</li>
+        <li>クーポン規則文書をルームに添付</li>
+        <li>エージェントは文書ベースで判断</li>
+      </ul>
+      <div class="tagline"><span class="tag">共有指示</span><span class="tag">Coupon rules</span><span class="tag acc">文書ベース判断</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-ticket"></i></div>
+      <h3><span class="num">8</span>題材は実在のバグ「SAVE10」</h3>
+      <p>実演に使うのは架空のサンプルではなく、実際に存在したチェックアウトのクーポンバグ。コードSAVE10が正しく適用されないという報告をルームに投稿し、ここから「報告→診断→承認→修復→検証」のワークフローが回り始める。</p>
+      <ul>
+        <li>チェックアウトのクーポン適用バグ</li>
+        <li>コードSAVE10が機能しない報告を投稿</li>
+        <li>実運用さながらの再現シナリオ</li>
+      </ul>
+      <div class="tagline"><span class="tag">SAVE10</span><span class="tag">チェックアウトバグ</span><span class="tag acc">実バグ実演</span></div>
+    </div>
+
+    <!-- ================= 実演 ================= -->
+    <div class="section-title"><i class="fa-solid fa-play"></i>実演｜reportからfixまでの一気通貫</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+      <h3><span class="num">9</span>Bug Triageが根本原因を特定</h3>
+      <p>報告を受けたBug Triageエージェント(Claude Code)がコードを調査し、SAVE10クーポンが機能しない根本原因を特定。診断結果はルームに投稿され、チーム全員が同じ結論を見られる。一人のエージェントの頭の中に留まらないのがSwitch Roomsの真骨頂だ。</p>
+      <ul>
+        <li>Claude Codeがコードを調査・原因特定</li>
+        <li>診断結果をルームに共有</li>
+        <li>全員が同じ結論を参照可能</li>
+      </ul>
+      <div class="tagline"><span class="tag">原因特定</span><span class="tag">診断レポート</span><span class="tag acc">見える化</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-user-check"></i></div>
+      <h3><span class="num">10</span>人間が承認して修復へ移行</h3>
+      <p>診断結果を確認した動画主がその場で承認(approve)。ここでも人間の判断が挟まる。エージェントが勝手に次の段階へ進むのではなく、重要な局面では人が合図を送るフローになっており、オープンソースとはいえ制御を手放さない設計が貫かれている。</p>
+      <ul>
+        <li>診断後に人間が承認をクリック</li>
+        <li>承認を経て修復フェーズへ移行</li>
+        <li>人間の制御点が明確</li>
+      </ul>
+      <div class="bubble"><span class="face">👍</span>エージェント同士の連携が主役だけど、合流点にはきちんと人間がいる。安心して任せられる構図だね。</div>
+      <div class="tagline"><span class="tag">人間の承認</span><span class="tag">Human in the loop</span><span class="tag acc">制御点</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-at"></i></div>
+      <h3><span class="num">11</span>たった一行の「@fixer」でバトンタッチ<span class="win-badge">核心のハンドオフ</span></h3>
+      <p>診断から修復への引き継ぎは、ルームでの「@fixer」メンションたった一回。Antigravity側のFixerエージェントがメンションを受け取り、共有された診断とCoupon rulesを参照しながら修正を実施する。これまで「エージェントAの成果をコピペしてエージェントBに貼る」だった工程が、メンション一本に置き換わった。コンテキストは最初からルームに共有されているため、引き継ぎ漏れという概念自体が消える。</p>
+      <ul>
+        <li>single @fixer mentionで診断→修復を委譲</li>
+        <li>Fixerは共有コンテキストと文書を参照して修正</li>
+        <li>コピペによる引き継ぎ作業が不要に</li>
+      </ul>
+      <div class="bubble"><span class="face">✨</span>@fixer、の6文字(記号込み)でエージェント間の引き継ぎが完了。「バトンを落とす」ミスが構造的に起きにくいのは大きいよ。</div>
+      <div class="tagline"><span class="tag">@fixerメンション</span><span class="tag">エージェント間ハンドオフ</span><span class="tag acc">引き継ぎゼロ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-vial-circle-check"></i></div>
+      <h3><span class="num">12</span>npm test 4/4合格・コミットはゼロ</h3>
+      <p>Fixerの修正に対してnpm testを実行すると4テスト中4つが合格。しかも修正はコミットもプッシュもされておらず、主自身がターミナルでdiffとテスト結果を確認した。エージェントが完璧を主張するのではなく、人間が検証できる状態で成果物を残す姿勢が示された。</p>
+      <ul>
+        <li>npm testが4/4で合格</li>
+        <li>コミットもプッシュも行われていない</li>
+        <li>人間自身がターミナルで検証</li>
+      </ul>
+      <div class="tagline"><span class="tag">npm test 4/4</span><span class="tag">no commit</span><span class="tag acc">人間による検証</span></div>
+    </div>
+
+    <!-- ================= チーム連携 ================= -->
+    <div class="section-title"><i class="fa-solid fa-network-wired"></i>連携｜ルームの外とも知識を共有</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-comments"></i></div>
+      <h3><span class="num">13</span>サポートのMayaがMattermostで回答</h3>
+      <p>ルームはMattermostとも連携。デモでは、カスタマーサポートのMayaが顧客からの問い合わせに対し、連携されたルームの履歴を直接参照して完全な回答を得た。誰かが要約を書いたり、情報をコピーして回覧したりする必要は一切ない。「その部屋を見れば答えがある」状態がチームの外側まで広がる。</p>
+      <ul>
+        <li>Mattermost経由でルーム履歴を参照</li>
+        <li>コピー・要約・回覧の作業が不要</li>
+        <li>サポート担当も最新の正解に到達</li>
+      </ul>
+      <div class="bubble"><span class="face">💬</span>「エンジニアに聞いて回る」だった問い合わせが、「ルームを読む」に変わる。サポート業務の形が変わる予感がするよ。</div>
+      <div class="tagline"><span class="tag">Mattermost</span><span class="tag">ルーム履歴</span><span class="tag acc">サポート連携</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-shield-halved"></i></div>
+      <h3><span class="num">14</span>権限設定はデフォルト推奨</h3>
+      <p>注意点として、エージェントへの話しかけ権限を「Anyone(誰でも)」に開放すると、ルーム内の誰もがそのエージェントのコマンドを承認できてしまう。セキュリティ上の穴になりかねないため、明確な理由がない限りデフォルト設定のまま使うことが動画でも推奨されている。</p>
+      <ul>
+        <li>「Anyone」設定はコマンド承認も全員に開放</li>
+        <li>理由がない限りデフォルトを維持</li>
+        <li>権限ゆるめ運用はリスクを伴う</li>
+      </ul>
+      <div class="tagline"><span class="tag">権限設計</span><span class="tag">Anyoneの罠</span><span class="tag acc">デフォルト推奨</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-link"></i></div>
+      <h3><span class="num">15</span>Connectorsは22サービス対応</h3>
+      <p>外部サービスとの接続をまとめるConnectorsは、動画時点で22のサービスに対応している。SlackやMattermostのようなチャットツールをはじめ、開発・運用でよく使うツール群をルームに接続でき、エージェントの活動範囲をリポジトリの外まで広げられる。</p>
+      <ul>
+        <li>22の外部サービスに対応</li>
+        <li>チャットツールとも接続可能</li>
+        <li>ルームをハブにした連携基盤</li>
+      </ul>
+      <div class="tagline"><span class="tag">Connectors</span><span class="tag">22サービス</span><span class="tag acc">外部連携</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-clone"></i></div>
+      <h3><span class="num">16</span>35の公式Templatesでルーム再構築</h3>
+      <p>ルームの構成を雛形化した公式Templatesは35種類。テンプレートから丸ごとルームを再構築できるため、チームごとにベストプラクティスを配る運用が見込める。ただし注意点もあり、ルームに添付したドキュメントはテンプレート経由では引き継がれない。再設定が必要だ。</p>
+      <ul>
+        <li>35種類の公式Templatesを提供</li>
+        <li>テンプレからルーム全体を再構築</li>
+        <li>添付ドキュメントは引き継ぎ対象外</li>
+      </ul>
+      <div class="tagline"><span class="tag">Templates</span><span class="tag">35種類</span><span class="tag acc">文書は非引き継ぎ</span></div>
+    </div>
+
+    <!-- ================= 評価 ================= -->
+    <div class="section-title"><i class="fa-solid fa-scale-balanced"></i>総括｜荒削りでも試す価値はあるか</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3><span class="num">17</span>正直に語られる荒削りな部分</h3>
+      <p>動画は良い面だけを並べない。UIや操作性にはまだ粗さ(rough edges)が残ること、添付文書の扱いや権限まわりに注意が必要なことが率直に指摘されている。無料かつオープンソースで急速に発展中のプロジェクトであり、現時点では「伸びしろと共に使う」心構えが要る。</p>
+      <ul>
+        <li>操作性にまだ粗さが残る</li>
+        <li>文書・権限まわりの注意点を明示</li>
+        <li>発展途上のOSSとして評価</li>
+      </ul>
+      <div class="bubble"><span class="face">⚠️</span>「すごい！」だけで終わらせず、粗い部分もそのまま伝えるスタイル。判断材料としての動画価値が高まるよ。</div>
+      <div class="tagline"><span class="tag">rough edges</span><span class="tag">発展途上</span><span class="tag acc">正直な評価</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-gavel"></i></div>
+      <h3><span class="num">18</span>総合判定＋スポンサー告知</h3>
+      <p>最終的な結論は「複数のエージェントをチームで使い分けているなら、試す価値は十分にある」。逆にエージェント1体しか使っていない個人なら、まだ急ぐ必要はないだろう。なお本動画はSwitch(紹介リンクは説明欄)のスポンサー提供だが、実演は実バグ・実テストで貫かれている。無料&オープンソースなので、気になれば今日から自分のチームで試せるのが最大の後押しだ。</p>
+      <ul>
+        <li>マルチエージェント運用チームにはお試し推奨</li>
+        <li>単一エージェント利用者は様子見も妥当</li>
+        <li>動画はSwitchの提供(実演は本物)</li>
+      </ul>
+      <div class="bubble"><span class="face">🚀</span>「エージェントのチーム運用」を本気で考えるなら、無料で試せる今が偵察にちょうどいいタイミングかもしれないよ。</div>
+      <div class="tagline"><span class="tag">総合判定</span><span class="tag">AI Code King</span><span class="tag acc">今すぐ試せる</span></div>
+    </div>
+  </div>
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <p>この記事は動画の内容を要点整理したインフォグラフィックです。</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=fNANSWXFi_c" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i> 元動画を見る</a><br>
+    <small>AI Code King ／ 2026年12月23日</small>
+  </div>
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  cards.forEach(function (c) { io.observe(c); });
+})();
+</script>
+</body>
+</html>

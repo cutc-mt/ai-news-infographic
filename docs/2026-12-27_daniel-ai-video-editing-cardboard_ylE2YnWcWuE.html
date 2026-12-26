@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cardboard AIビデオエディターを実検証 | 3つの課題で試す次世代AI編集ワークフロー | Daniel | Tech &amp; Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: 空色(そらいろ・澄んだミッドブルー) × 小豆(あずき・ダークチョコブラウン) × 胡粉(ごふん) (空色ベース×ブラウンの組み合わせは未使用。既存の藍×渋柿、朱漆×鉄紺、ナイトネイビー×シアン、紺碧×若草、橙×納戸、カレー茶×クリーム、若草×黄緑(同日ManuAGI分)等は回避) === */
+  --sorai: #3F6F9F;         /* 空色: メインアクセント(澄んだ青) */
+  --azuki: #6B4A32;         /* 小豆: サブアクセント(ダークチョコブラウン) */
+  --gofun: #F1F5F9;         /* 胡粉うすめ: 背景(青白) */
+  --sorai-soft: #DCE8F2;    /* 空色うすめ: タグ・バッジ */
+  --azuki-soft: #EDE1D8;    /* 小豆うすめ: バブル */
+  --card: #FFFFFF;
+  --ink: #2E3238;
+  --muted: #73787F;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--gofun);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(63,111,159,0.12) 0%, rgba(107,74,50,0.08) 50%, rgba(63,111,159,0.10) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+  border-bottom: 5px solid var(--sorai);
+}
+.header-icon { font-size: 6rem; color: var(--sorai); animation: fa-float 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 32px; color: #2A3A4A; margin-bottom: 8px; line-height: 1.5; }
+.header .subtitle { font-size: 17px; color: var(--sorai); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--azuki); margin-right: 6px; }
+@keyframes fa-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: #2A3A4A;
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--sorai);
+  margin-top: 18px;
+}
+.section-title i { color: var(--sorai); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1000px) { .section-layout { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .section-layout { grid-template-columns: 1fr; } }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(42,58,74,0.15);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--sorai);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(42,58,74,0.25); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--sorai); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: #2A3A4A; margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--sorai); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.gold-badge {
+  display: inline-block; background: var(--azuki); color: #fff;
+  border-radius: 10px; padding: 1px 10px; font-size: 12.5px; font-weight: bold; margin-left: 6px; vertical-align: middle;
+}
+/* === ふきだし(Yomogi手書き風) === */
+.bubble {
+  position: relative;
+  background: var(--azuki-soft);
+  border: 2px dashed var(--azuki);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #4A3A2E;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--azuki);
+}
+.bubble .who { font-weight: bold; color: var(--azuki); margin-right: 6px; }
+/* === YouTubeリンク(新着誤検知防止のため各カードに必須) === */
+.yt-link { margin-top: 8px; }
+.yt-link a {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: var(--sorai); font-weight: bold;
+  text-decoration: none; border: 1px solid var(--sorai);
+  border-radius: 20px; padding: 2px 12px;
+  transition: background 0.2s, color 0.2s;
+}
+.yt-link a:hover { background: var(--sorai); color: #fff; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--sorai-soft); color: #2C517A;
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: #EDE1D8; color: #6B4A32; }
+/* === フッター === */
+.footer {
+  margin-top: 30px; text-align: center;
+  padding: 28px 20px; border-radius: 20px;
+  background: linear-gradient(135deg, rgba(63,111,159,0.10), rgba(107,74,50,0.08));
+  font-size: 14px; color: var(--muted);
+}
+.footer .watch {
+  display: inline-block; margin: 14px 0 8px;
+  background: var(--sorai); color: #fff; text-decoration: none;
+  border-radius: 30px; padding: 10px 28px; font-weight: bold; font-size: 16px;
+  transition: opacity 0.2s;
+}
+.footer .watch:hover { opacity: 0.85; }
+.footer .watch i { margin-right: 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <div class="header-icon"><i class="fa-solid fa-scissors"></i></div>
+    <h1>Cardboard AIビデオエディターを実検証<br>〜3つのクリエイティブ課題で試す次世代編集ワークフロー〜</h1>
+    <div class="subtitle">高級CM・シティキャンペーン・グリッチ映像。方向性の違う3本をAIエージェントに依頼してみた</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i>2026年12月27日公開 | Daniel | Tech &amp; Data「Best AI Video Editing Tool 2027 (Claude + Cardboard)」より</div>
+  </div>
+
+  <div class="section-layout">
+
+  <div class="section-title"><i class="fa-solid fa-flag-checkered"></i>検証の概要</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-scissors"></i></div>
+      <h3><span class="num">1</span>3つの課題で実検証<span class="gold-badge">#ad</span></h3>
+      <p>ダニエル氏が今回取り上げたのは、AIエージェント型のビデオエディター「Cardboard」。方向性が全く異なる3つのクリエイティブ課題 — 高級製品のCM風、東京のシティキャンペーン風、そしてMr.ビーンがレトロPCのウィンドウ内を跳ね回るグリッチ映像 — を依頼して、どこまで制御できるかを検証する。なお本動画はCardboard提供のスポンサード・レビュー(#ad)であり、鵜呑みにせず批判的な視点も交えて読み解きたい。</p>
+      <ul>
+        <li>対象はAIエージェント型エディター「Cardboard」</li>
+        <li>通常なら同じ方法では作れない3方向の課題を用意</li>
+        <li>スポンサードレビュー(#ad)という前提を踏まえて評価</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">Cardboard</span><span class="tag acc">スポンサードレビュー</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-glasses"></i></div>
+      <h3><span class="num">2</span>課題1: サングラスブランドCM</h3>
+      <p>1つ目の課題は「Lusa」というサングラスブランドの製品プロモーション動画。様々な角度から撮った製品画像をアップロードし、さらに構図・動き・トランジション・編集リズムの参考となる動画を渡して、被写体を自分のサングラスに置き換えてもらうという依頼だ。</p>
+      <ul>
+        <li>ブランド名は「Lusa」のサングラス</li>
+        <li>製品画像+参考動画の2点セットで依頼</li>
+        <li>構図・リズムを真似つつ被写体だけ差し替え</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">Lusa</span><span class="tag acc">製品CM</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-city"></i></div>
+      <h3><span class="num">3</span>課題2: 東京シティキャンペーン</h3>
+      <p>2つ目は作風が一変。製品CMではなく、デザインされたシティキャンペーンのような雰囲気の動画を東京の街紹介CTA(行動喚起)として依頼した。エネルギッシュで、雰囲気の全く異なる仕上がりが求められる課題だ。</p>
+      <ul>
+        <li>東京の街を紹介するCTA動画を作成</li>
+        <li>デザイン系シティキャンペーン風の仕上がりを要求</li>
+        <li>1つ目とは全く違う視覚的な方向性を指示</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">東京</span><span class="tag acc">シティキャンペーン</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-window-restore"></i></div>
+      <h3><span class="num">4</span>課題3: レトロPCグリッチ映像</h3>
+      <p>3つ目は少し変わった試み。レトロなPCウィンドウのような効果で、ビデオがデスクトップ画面の中を跳ね回る演出。動くたびに残像が残り、ウィンドウの軌跡が描かれるようにし、動きとカット割りは音楽に合わせるという注文だ。</p>
+      <ul>
+        <li>レトロPCウィンドウ風の演出を指定</li>
+        <li>残像で軌跡が描かれる跳ね回る映像</li>
+        <li>カット割りは音楽に同期させる</li>
+      </ul>
+      <div class="bubble"><span class="who">よもぎ</span>「映像がウィンドウの中で跳ね回る」って、具体的にイメージを渡してるのがコツだね。ぼんやり「かっこよく」じゃなくて。</div>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">グリッチ</span><span class="tag acc">レトロPC</span></div>
+    </div>
+
+  <div class="section-title"><i class="fa-solid fa-magnifying-glass"></i>検証の実際: 何ができて何が足りないか</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-mountain-sun"></i></div>
+      <h3><span class="num">5</span>参考動画をガイドに使う</h3>
+      <p>Lusaの制作では、Cardboardが参考動画をガイドとして活用。被写体をサングラスに差し替えつつ、製品のクローズアップショット、アニメーション化されたレイアウト、赤と黒の背景、X線スタイルの映像、ロック&amp;メタル調のブランディングを組み込んだモーショングラフィックスを構築した。Lusaのロゴもしっかり目立っている。</p>
+      <ul>
+        <li>参考動画をガイドとして解釈</li>
+        <li>赤×黒背景+X線風+ロック調のブランディング</li>
+        <li>ロゴの見せ方まで再現</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">モーショングラフィックス</span><span class="tag acc">参考動画</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-rotate"></i></div>
+      <h3><span class="num">6</span>最初の結果は完璧ではない</h3>
+      <p>ここからが重要なポイント。最初の結果は参考動画と完全に一致したわけではなかった。ダニエル氏は「同じクローズアップ、より強いピクセル化、X線加工、特徴的な揺れる動き」を求め、さらに「新しいアイデアを入れないこと」「元の構成に忠実であること」を指示。最初からやり直すのではなく、エージェントに具体的な指示を出して編集を修正させた。</p>
+      <ul>
+        <li>初回出力は参考動画と完全一致ではない</li>
+        <li>ピクセル化・X線加工・揺れる動きを追加指示</li>
+        <li>やり直しではなく指示の洗練で修正</li>
+      </ul>
+      <div class="bubble"><span class="who">よもぎ</span>「一から作り直し」じゃなく「指示を精緻化して直す」。ここがエージェント型エディターの肝なんだね。</div>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">フィードバックループ</span><span class="tag acc">指示の洗練</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-layer-group"></i></div>
+      <h3><span class="num">7</span>東京動画は「動くコラージュ」</h3>
+      <p>東京のCTA動画では、大胆な場所のタイポグラフィ、「Tokyo,Japan」の文字、建築画像、都市のビジュアルが重なり合う仕上がりに。画像はレイアウトの間を絶妙に入れ替わる。ただの旅行モンタージュではなく「動くエディトリアル・コラージュ」と呼ぶべき出来栄えで、Cardboardは見事に方向性の異なる注文に応えた。</p>
+      <ul>
+        <li>大胆なタイポグラフィ+「Tokyo,Japan」の文字</li>
+        <li>画像がレイアウト間を入れ替わる構成</li>
+        <li>動くエディトリアル・コラージュに仕上げ</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">エディトリアル</span><span class="tag acc">コラージュ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-music"></i></div>
+      <h3><span class="num">8</span>Mr.ビーン×FunkyTownで再構築</h3>
+      <p>3つ目の映像も最初の生成では納得できず、より認識しやすいMr.ビーンの映像を使って再構築するよう依頼。修正版では「FunkyTown」をBGMに採用し、ウィンドウが画面内を跳ね回り音楽に合わせてカットが切り替わる。編集が進むにつれて動きが速くなる演出も確認できた。具体的な視覚イメージを与え、うまくいかなければさらに突き詰める、という好例だと氏は語る。</p>
+      <ul>
+        <li>初回は不満→Mr.ビーン映像で再構築を指示</li>
+        <li>修正版のBGMは「FunkyTown」</li>
+        <li>進行に合わせて動きが加速する演出</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">Mr.ビーン</span><span class="tag acc">FunkyTown</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-hand-point-up"></i></div>
+      <h3><span class="num">9</span>手作業がまだ必要な部分<span class="gold-badge">注意点</span></h3>
+      <p>動画内の実演を見ると、全面的な自動化とは言い難い面が見えてくる。ダニエル氏自身、最初の結果に納得できず毎回具体的な修正指示を出しており、「何が足りないかを説明し続ける」作業は人間側に残っている。何をしたいか明確にし、出力を確認し、納得できない点を指摘する必要がある — つまりディレクション力と吟味の手間は依然として必須だ。</p>
+      <ul>
+        <li>初回出力への修正指示は毎回人間が出す</li>
+        <li>「足りない点を説明する」作業は手作業のまま</li>
+        <li>ディレクション力と出力の吟味が必須</li>
+      </ul>
+      <div class="bubble"><span class="who">よもぎ</span>「AIが全部やる」んじゃなくて「AIに指示して直させる」。楽にはなるけど、審美眼と根気はまだ人の仕事みたい。</div>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">批判的視点</span><span class="tag acc">人間の役割</span></div>
+    </div>
+
+  <div class="section-title"><i class="fa-solid fa-toolbox"></i>Cardboardの機能面</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-book-open"></i></div>
+      <h3><span class="num">10</span>「レシピ」機能: テンプレ編集</h3>
+      <p>全てをゼロから作りたくない人向けに「レシピ」機能がある。ショート、長尺、製品紹介など様々なビデオ形式の完成済みテンプレートと考えればよい。ブランド紹介レシピの例では、大胆なタイポグラフィ、スイススタイルのグリッド、ブランドカラーやタグラインが使われ、提供すべき素材(ストーリー、メディア、ロゴ、音楽)の指示が出される。クリップと詳細を追加してワークフローを開始するだけ。</p>
+      <ul>
+        <li>ショート/長尺/製品紹介など形式別の型</li>
+        <li>スイススタイルのグリッド+大胆なタイポ</li>
+        <li>必要素材の指示に従うだけで編集開始</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">レシピ</span><span class="tag acc">テンプレート</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-robot"></i></div>
+      <h3><span class="num">11</span>ChatGPT内で直接編集指示</h3>
+      <p>予想外の機能として、CardboardはChatGPTやClaudeといったAIアシスタント内で動作する。エディタ画面に戻ることなく、会話の中で編集指示が出せる。例えば3つのクリップをアップロードして「マッチカットを使ってニューヨーク風のショートフィルムにして」と頼むと、Cardboardが編集リクエストを処理し、生成されたビデオが会話内に表示される。</p>
+      <ul>
+        <li>ChatGPT上でCardboardがそのまま動作</li>
+        <li>「マッチカットでNY風ショートフィルム」の例</li>
+        <li>生成動画が会話内に返ってくる</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">ChatGPT連携</span><span class="tag acc">マッチカット</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-comments"></i></div>
+      <h3><span class="num">12</span>Claude経由でも同じことが可能</h3>
+      <p>Claudeでも同様に使える。会話の中で編集内容を説明し、そのアシスタント経由でCardboardを操作する。動画タイトルに「Claude + Cardboard」とある通り、Claudeとの組み合わせが今回の目玉の一つ。編集ソフトのUIを行き来せず、普段使っている対話インターフェースで完結する点が大きな違いだ。</p>
+      <ul>
+        <li>Claude会話内で編集内容を説明可能</li>
+        <li>タイトルの「Claude + Cardboard」が目玉</li>
+        <li>エディタUIを行き来せず対話で完結</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">Claude</span><span class="tag acc">対話型編集</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-users"></i></div>
+      <h3><span class="num">13</span>チーム機能とクラウド同期</h3>
+      <p>Cardboardは個人の編集を変えるだけではない。共同プロジェクトのためのチーム機能も備えている。デモで使われたのは、鍛冶場や溶鉱炉から月面着陸に至るまでアメリカの作り手たちを追ったドキュメンタリー企画。プロジェクトはクラウドに同期されるため複数人が同時に編集でき、チームメンバーはタイムライン上に直接コメントを残せる。</p>
+      <ul>
+        <li>鍛冶場〜月面着陸のドキュメンタリーが実例</li>
+        <li>クラウド同期で同時並行の編集が可能</li>
+        <li>タイムライン上に直接コメントを残せる</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">チーム機能</span><span class="tag acc">クラウド同期</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+      <h3><span class="num">14</span>「AskDirector」で指摘を反映</h3>
+      <p>フィードバックの反映には「AskDirector」機能が使える。実演では、ある共同作業者が「オープニングショットをもっと長く」と、別の人が「タイトルをもっと早く」とコメント。それらを一つ一つ手で調整する代わりにAskDirectorに任せると、変更がプロジェクトへ適用され、対応済みコメントは自動的にマークされる。単に動画を送って感想をもらう以上の、共有型レビューワークフローだ。</p>
+      <ul>
+        <li>コメントの指摘をAskDirectorが一括反映</li>
+        <li>適用済みコメントは対応済みとしてマーク</li>
+        <li>共有型の編集レビュー体制が構築できる</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">AskDirector</span><span class="tag acc">レビュー反映</span></div>
+    </div>
+
+  <div class="section-title"><i class="fa-solid fa-scale-balanced"></i>評価とまとめ</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+      <h3><span class="num">15</span>本当の強みは「修正のワークフロー」</h3>
+      <p>何時間もの作業を実際に短縮できたのかという問いに対するダニエル氏の結論は明快だ。最大の強みは、単にプロンプトから動画を生成することではなく、すべてのステップを手作業で行うことなく「指示を出し、修正し、編集を再構築する」方法を提供してくれる点にあるという。</p>
+      <ul>
+        <li>強みはワンショット生成ではない</li>
+        <li>指示→修正→再構築のサイクルを支援</li>
+        <li>全ステップの手作業を減らせる点を評価</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">ワークフロー</span><span class="tag acc">検証結果</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+      <h3><span class="num">16</span>客観的に見た長所と短所</h3>
+      <p>公平に評価すると、長所は(1)3つの全く異なる作風に1つのツールで対応したこと、(2)参考動画をガイドに解釈する柔軟性、(3)ChatGPT/Claude・レシピ・チーム機能の幅の広さ。一方で短所は、初回出力が指示通りにならないことが多く、納得いくまで複数回の修正指示が必要だったこと。3本とも「一発で完成」ではなく、人間のディレクションを挟んでいる点は正直に記録しておきたい。</p>
+      <ul>
+        <li>長所: 異なる作風への対応力と機能の幅</li>
+        <li>短所: 初回出力は毎回修正が必要だった</li>
+        <li>「一発生成」の宣伝文句とは距離がある</li>
+      </ul>
+      <div class="bubble"><span class="who">よもぎ</span>何でも1回で決まるわけじゃない。でも「直すのがラク」なら、それはそれで制作のハードルを下げてるんだよね。</div>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">長所短所</span><span class="tag acc">客観評価</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3><span class="num">17</span>人間の判断は必須<span class="gold-badge">結論の前置き</span></h3>
+      <p>氏自身が明言する通り、Cardboardを使いこなすには「自分が何をしたいのかを明確にし、出力を確認し、納得できない点があれば指摘する」必要がある。AIが編集作業を肩代わりしても、作品の方向性を決め、品質を判定するのは人間だ。裏を返せば、指示の出し方がそのまま仕上がりの質になるツールとも言える。</p>
+      <ul>
+        <li>目的の明確化と出力確認は人間の仕事</li>
+        <li>品質の判定も依然として人間側にある</li>
+        <li>指示力=仕上がりの質という性格</li>
+      </ul>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">人間の判断</span><span class="tag acc">指示力</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-circle-check"></i></div>
+      <h3><span class="num">18</span>まとめ: 試す価値はあるか</h3>
+      <p>最終的に氏は「日常的に動画制作をしているなら、Cardboardは試してみる価値がある」と結論づけ、リンクを概要欄に貼ると案内している。ただし本レビューはCardboardのスポンサー提供(#ad)であり、上記の通り手作業と修正指示が前提になる点は割り引いて評価したい。動画制作の頻度と、ディレクションにかけられる時間次第で価値が変わるツールと言えそうだ。</p>
+      <ul>
+        <li>日常的に動画を作る人には試す価値あり(氏の結論)</li>
+        <li>リンクは元動画の概要欄に掲載</li>
+        <li>スポンサード品である点は考慮して判断</li>
+      </ul>
+      <div class="bubble"><span class="who">よもぎ</span>「使ってみたい人のみ」が得するタイプの道具かな。まず無料枠で自分の動画1本、指示→修正の往復がどれだけラクか試してみるのがよさそう。</div>
+      <div class="yt-link"><a href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i>元動画を見る</a></div>
+      <div class="tagline"><span class="tag">まとめ</span><span class="tag acc">#ad</span></div>
+    </div>
+
+  </div>
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <p>このまとめは動画内容を元に再構成したものです。本動画はCardboard提供のスポンサード・レビュー(#ad)であるため、実際の出来栄え、3本の動画の比較、機能の詳細は元動画と説明欄でご自身でご確認ください。</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=ylE2YnWcWuE" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i> 元動画を視聴する</a><br>
+    <small>Daniel | Tech &amp; Data「Best AI Video Editing Tool 2027 (Claude + Cardboard)」(2026年12月27日公開)より</small>
+  </div>
+
+</div>
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  cards.forEach(function (c) { io.observe(c); });
+})();
+</script>
+</body>
+</html>

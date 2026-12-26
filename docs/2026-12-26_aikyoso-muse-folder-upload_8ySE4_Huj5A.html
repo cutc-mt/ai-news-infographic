@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meta Museにフォルダや重いファイルを読み込ませる方法｜絶対パスとコンテキストで100MBの壁を越える | AI共創イノベーション</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Yomogi&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: 青竹ティール × 生成りクリーム(既存の常磐緑×若苗、ワイン、藍、紺碧、藤紫、カレー茶、橙、紅×黄金は回避) === */
+  --aotake: #0F6E68;        /* 青竹ティール: メイン */
+  --asagi: #57A79F;         /* 浅葱: アクセント */
+  --kinari: #F3F7F5;        /* 生成り: 背景 */
+  --aotake-deep: #0A453F;
+  --card: #FFFFFF;
+  --ink: #22332F;
+  --muted: #6F817B;
+  --tag-a: #DFF0EC;
+  --tag-b: #EFE6D2;
+  --sunadokei: #A8823E;     /* 砂金: サブアクセント */
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kurenaido', sans-serif;
+  background: var(--kinari);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(135deg, rgba(15,110,104,0.12) 0%, rgba(87,167,159,0.16) 50%, rgba(15,110,104,0.12) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+  border-bottom: 5px solid var(--asagi);
+}
+.header-icon { font-size: 6rem; color: var(--aotake); animation: fa-float 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Kaisei Decol', serif; font-size: 34px; color: var(--aotake-deep); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 18px; color: var(--aotake); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--aotake); margin-right: 6px; }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Kaisei Decol', serif;
+  font-size: 24px;
+  color: var(--aotake-deep);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--asagi);
+  margin-top: 18px;
+}
+.section-title i { color: var(--asagi); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(10,69,63,0.15);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--aotake);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(10,69,63,0.25); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--aotake); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Kaisei Decol', serif; font-size: 19px; color: var(--aotake-deep); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--aotake); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.point-badge {
+  display: inline-block; background: var(--asagi); color: var(--aotake-deep);
+  border-radius: 10px; padding: 1px 10px; font-size: 12.5px; font-weight: bold; margin-left: 6px; vertical-align: middle;
+}
+/* === ふきだし(ミュー&パス夫) === */
+.bubble {
+  position: relative;
+  background: var(--tag-a);
+  border: 2px dashed var(--aotake);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #0E514C;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--aotake);
+}
+.bubble.pasao { background: var(--tag-b); border-color: var(--sunadokei); color: #6B5A2A; }
+.bubble.pasao::before { border-bottom-color: var(--sunadokei); }
+.bubble .face { margin-right: 4px; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-a); color: var(--aotake-deep);
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-b); color: #6B5A2A; }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--aotake-deep); color: #EAF4F1; border-radius: 24px;
+}
+.footer a { color: #A5DED6; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--asagi); color: var(--aotake-deep);
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.35); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #9FC9C1; }
+/* === アニメーション === */
+@keyframes fa-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .section-layout { grid-template-columns: repeat(2, 1fr); } .section-card.wide { grid-column: span 2; } }
+@media (max-width: 620px) { .section-layout { grid-template-columns: 1fr; } .section-card.wide { grid-column: span 1; } .header h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-folder-tree"></i></span>
+    <h1>Meta Museにフォルダや重いファイルを<br>読み込ませる「絶対パス」の魔法</h1>
+    <div class="subtitle">AI共創イノベーション ／ フォルダはドラッグ＆ドロップで入らない、ZIPは25MB、動画は100MBで弾かれる。でも「ファイルの住所」を渡せば574MBの動画だって参照できる。プロンプト・コマンド・自作アプリ・Googleドライブ・コンテキスト活用まで、ワンダー佐藤が実演解説</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i>2026年12月26日公開</div>
+  </div>
+
+  <!-- ================= 序章 ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-ban"></i>序章｜Meta Museの「入れない」壁</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-folder-open"></i></div>
+      <h3><span class="num">1</span>フォルダがそのまま入らない</h3>
+      <p>Meta Muse（メタミューズ）にフォルダをドラッグ＆ドロップしても読み込めない。重いファイルも添付の時点で弾かれてしまう。動画制作・論文研究・AIイラスト制作・アプリ開発など大量のデータを扱う人ほど困る問題だ。</p>
+      <ul>
+        <li>フォルダをそのまま添付できない</li>
+        <li>重いファイルはアップロード時に弾かれる</li>
+        <li>大容量データを扱う人ほど不便を感じる</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>フォルダごと受け取るのはちょっと無理なのだ…。</div>
+      <div class="tagline"><span class="tag">ドラッグ＆ドロップ不可</span><span class="tag">添付制限</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-weight-hanging"></i></div>
+      <h3><span class="num">2</span>容量の壁は2段構え</h3>
+      <p>フォルダをZIP化して圧縮すればアップロード自体は可能になる。しかしZIPには約25MBの上限があり、これを超えるとやはり弾かれる。一方、動画ファイルの目安は100MB。動画を普通に扱っているとすぐに超えてしまう水準だ。</p>
+      <ul>
+        <li>ZIP化すれば送れるが上限は約25MB</li>
+        <li>動画ファイルは100MB以下が目安</li>
+        <li>実演環境で確認された制限値</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>圧縮しても25MBまでじゃ、動画はどうにもならんのう…。</div>
+      <div class="tagline"><span class="tag">ZIP 25MB</span><span class="tag acc">動画 100MB</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-clapperboard"></i></div>
+      <h3><span class="num">3</span>574MBの動画は即弾かれ</h3>
+      <p>実演で574MBの動画ファイルを添付しようとすると「100MB以下にしてください」と言われてしまう。画像フォルダ（ミューズイメージ）も同様にフォルダのままでは入らない。ここで動画は「ファイルを渡す」発想からの脱却を図る。</p>
+      <ul>
+        <li>574MB動画→「100MB以下に」と弾かれる</li>
+        <li>画像フォルダもフォルダのまま不可</li>
+        <li>渡し方そのものを変える必要がある</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>574MB…さすがにそのままは受け取れないのだ。</div>
+      <div class="tagline"><span class="tag">574MB</span><span class="tag">添付失敗</span></div>
+    </div>
+  </div>
+
+  <!-- ================= パート1 ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-map-location-dot"></i>パート1｜本命は「絶対パス」</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-signs-post"></i></div>
+      <h3><span class="num">4</span>ファイルの「住所」を渡す</h3>
+      <p>ファイルそのものを送る代わりに、ファイルの住所となる絶対パスを渡せば、AIエージェントに直接ファイルを参照してもらえる。約500MBある動画でも100MBの添付上限に左右されず、ちゃんと読み込んで処理してくれるのが最大の利点だ。</p>
+      <ul>
+        <li>ファイル本体ではなく絶対パスを渡す</li>
+        <li>添付容量の上限に左右されない</li>
+        <li>アクセスできる環境のファイルなら参照可能</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>荷物を送る代わりに、住所を教えればいいのか！</div>
+      <div class="tagline"><span class="tag">絶対パス</span><span class="tag acc">直接参照</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-list"></i></div>
+      <h3><span class="num">5</span>574MB動画から概要欄を生成</h3>
+      <p>絶対パスを渡した574MBの動画から、YouTubeの概要欄とタイムラインを実際に生成。ハッシュタグまで整えた形で出力された。毎回使う書式はスキルで固定化しており、「いつもこんな形で作って」という要望を安定して再現できる。</p>
+      <ul>
+        <li>概要欄・タイムライン・ハッシュタグを生成</li>
+        <li>書式はスキルで固定化</li>
+        <li>100MB超の動画も問題なく処理</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>住所さえ分かれば、中身を読んで概要欄まで作れるのだ！</div>
+      <div class="tagline"><span class="tag">タイムライン生成</span><span class="tag">スキル固定</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-keyboard"></i></div>
+      <h3><span class="num">6</span>Macなら Option＋Command＋C</h3>
+      <p>絶対パスの取得はFinderで対象のファイルやフォルダを選び、Option＋Command＋Cを押すだけ。これで絶対パスがコピーされるので、Command＋VでMeta Museのチャットに貼り付ける。あとは「このフォルダを確認して」と指示すれば動き出す。</p>
+      <ul>
+        <li>Finderでファイルを選択</li>
+        <li>Option＋Command＋C で絶対パスをコピー</li>
+        <li>Command＋V でチャットに貼り付け</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>ワンアクションで住所がコピーできるのは便利じゃのう。</div>
+      <div class="tagline"><span class="tag">Finder</span><span class="tag acc">ショートカット</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-comment-dots"></i></div>
+      <h3><span class="num">7</span>プロンプトで言葉で指定する</h3>
+      <p>もう一つの道は「動画フォルダーのミューズイメージフォルダを見て」のように言葉で指示する方法。普段から使っていればどこのフォルダか大体分かってくれる。ただし確実性を求めるなら絶対パスの方が確実で、両者はハイブリッドで使い分けるのがおすすめだ。</p>
+      <ul>
+        <li>自然言語でフォルダを指示できる</li>
+        <li>文脈が育てば短い指示で通じる</li>
+        <li>確実性重視なら絶対パスが本命</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>いつも一緒なら「あのフォルダ」でも分かるのだ。</div>
+      <div class="tagline"><span class="tag">自然言語指示</span><span class="tag">ハイブリッド</span></div>
+    </div>
+  </div>
+
+  <!-- ================= パート2 ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-toolbox"></i>パート2｜アプリで時短する</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-rocket"></i></div>
+      <h3><span class="num">8</span>外部アプリ「AI共創ステーション」</h3>
+      <p>Finderで深い階層を辿るのは面倒。そこで自作の外部アプリ「AI共創ステーション」に、よく使うフォルダやアプリを登録しておく。Meta Museもアプリごと立ち上げられ、パスのコピーもそこからワンクリック。開くついでに絶対パスを取れるので手間が増えない。</p>
+      <ul>
+        <li>よく使うフォルダ・アプリを登録</li>
+        <li>そこから素早く起動＆パス取得</li>
+        <li>Finderの階層探索から解放される</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>深い階層をほじくるのはわしも苦手でのう…。</div>
+      <div class="tagline"><span class="tag">AI共創ステーション</span><span class="tag acc">時短</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+      <h3><span class="num">9</span>Meta Muse内に専用アプリを作る</h3>
+      <p>Muse自身にファイル管理アプリを作らせる道もある。よく使うパスを登録し、常に見えて欲しいものを並べ、ワンクリックでコピー。依頼文を作って「送信待ち」にしておけば、次の会話を始めた時にその情報が参照される。内部アプリなら確実に動いてくれる。</p>
+      <ul>
+        <li>パスの登録とワンクリックコピー</li>
+        <li>依頼文を作成して送信待ちに設定</li>
+        <li>次の会話で自動的に参照される</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>わしの中に専用の道具箱を作ってもらうのだ。</div>
+      <div class="tagline"><span class="tag">内部アプリ</span><span class="tag">依頼文管理</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-brands fa-google-drive"></i></div>
+      <h3><span class="num">10</span>Googleドライブも活用</h3>
+      <p>Googleドライブ上のファイルもパスを入れられる。ドライブから直接コピーできるほか、URLのコピーも可能。手順としてはFinderで右クリックしてパスを選び貼る方法と、コマンドを使う方法のどちらも有効で、ZIP化と組み合わせれば選択肢はさらに広がる。</p>
+      <ul>
+        <li>ドライブのパス・URLをコピーして渡す</li>
+        <li>右クリックでのパス取得も可</li>
+        <li>ZIP化との組み合わせも有効</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>雲の上のファイルにも住所を付けられるんじゃな。</div>
+      <div class="tagline"><span class="tag">Googleドライブ</span><span class="tag acc">URLコピー</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-thumbtack"></i></div>
+      <h3><span class="num">11</span>毎回使うものは「固定化」</h3>
+      <p>概要欄の書式やハッシュタグなど、毎回使うものはスキルで固定化したい。外部アプリで管理するか内部アプリで管理するかは好みでいいが、人間側があらかじめAIエージェントが仕事をしやすい環境を設計しておくことが、長く使うほど効いてくる。</p>
+      <ul>
+        <li>書式・ハッシュタグはスキルで固定</li>
+        <li>外部アプリ／内部アプリのどちらでも可</li>
+        <li>環境設計は人間側の仕事</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>いつもの形が決まっていると、迷わず作れるのだ。</div>
+      <div class="tagline"><span class="tag">固定化</span><span class="tag">環境設計</span></div>
+    </div>
+  </div>
+
+  <!-- ================= パート3 ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-brain"></i>パート3｜コンテキストという記憶</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-link"></i></div>
+      <h3><span class="num">12</span>1回渡せば文脈が残る</h3>
+      <p>絶対パスを一度渡してしまえば、その後は文脈（コンテキスト）ができる。次からはごく短いプロンプトで済み、「あのフォルダを見て」が通じるようになる。最初だけ丁寧に、以後は省略形で、という使い方ができる。</p>
+      <ul>
+        <li>1回渡せば2回目からは短縮形</li>
+        <li>文脈が育つとプロンプトが効く</li>
+        <li>指示文をどんどん減らせる</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>一度教えた住所は覚えておいてくれるんじゃな。</div>
+      <div class="tagline"><span class="tag">コンテキスト</span><span class="tag acc">短縮プロンプト</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-comments"></i></div>
+      <h3><span class="num">13</span>サイドチャットでも検証</h3>
+      <p>新しいサイドチャットを作り、過去の文脈がどこまで効くかを実際に検証。「論文フォルダを見て、最新の論文を教えて」「基本論文に新しく追加されたものはある？」といった短い指示でも、目的のフォルダを探してくれるか試した。</p>
+      <ul>
+        <li>新しいサイドチャットを作成して実験</li>
+        <li>「論文フォルダを見て」で探索</li>
+        <li>文脈の及ぶ範囲を確認</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>別の部屋でも、前の話をかなり覚えているのだ。</div>
+      <div class="tagline"><span class="tag">サイドチャット</span><span class="tag">検証</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-code-compare"></i></div>
+      <h3><span class="num">14</span>差分まで見つける</h3>
+      <p>前回見たものと今回見たものの違いをMuseが比較し、新しく追加されたファイルを特定してくれる。「今回新しいものを教えて」と聞けば、追加された論文をピックアップし、内容を確認のうえ「この理論はこう、こちらはこう」と要約して教えてくれる。</p>
+      <ul>
+        <li>前回との差分から新規ファイルを特定</li>
+        <li>追加ファイルの内容も確認</li>
+        <li>理論ごとの要約もしてくれる</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>新入りを見つけて、中身まで要約してくれるとは。</div>
+      <div class="tagline"><span class="tag">差分検出</span><span class="tag acc">要約</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-coins"></i></div>
+      <h3><span class="num">15</span>トークン消費も節約</h3>
+      <p>文脈と短いプロンプトの組み合わせはトークンの節約にも効く。無料で使っている場合は特に消費が気になるはず。最小のトークンで効率よくやり取りし、渡した後は簡潔な指示で運用するのが賢い使い方だ。</p>
+      <ul>
+        <li>無料枠ではトークン消費が特に気になる</li>
+        <li>最小トークンで効率よく</li>
+        <li>文脈があるから短縮が成立する</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>言葉が短いと、わしも働きやすいのだ。</div>
+      <div class="tagline"><span class="tag">トークン節約</span><span class="tag">無料枠</span></div>
+    </div>
+  </div>
+
+  <!-- ================= まとめ ================= -->
+  <div class="section-layout">
+    <div class="section-title"><i class="fa-solid fa-flag-checkered"></i>まとめ｜渡し方を変えれば壁はなくなる</div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-door-open"></i></div>
+      <h3><span class="num">16</span>結論：渡し方を変えれば壁はなくなる</h3>
+      <p>容量制限という壁は、ファイルの「渡し方」を変えれば越えられる。最も確実なのはOption＋Command＋Cで絶対パスを渡す方法。ZIP化やGoogleドライブに置く方法も有効だ。絶対パスを1回渡せば文脈ができ、以後はプロンプトが効いて短い指示で回る。正確な指定（絶対パス）と自然言語の指示（コンテキスト）を組み合わせることで、Meta Museはさらに強力なパーソナルAIエージェントになる。</p>
+      <ul>
+        <li>最確実：Option＋Command＋Cで絶対パス</li>
+        <li>ZIP化・ドライブ活用も良い方法</li>
+        <li>1回渡せば文脈→プロンプトが効く</li>
+        <li>絶対パス×文脈のハイブリッドが完成形</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>住所と文脈、その二つがあれば大きな荷物でも怖くないのだ！</div>
+      <div class="tagline"><span class="tag">絶対パス</span><span class="tag">ZIP化</span><span class="tag acc">Googleドライブ</span><span class="tag acc">ハイブリッド</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+      <h3><span class="num">17</span>内部アプリ vs 外部アプリ</h3>
+      <p>内部アプリは確実に動いてくれる一方、外部アプリは一手間かかる。ただし何かを開くついでに絶対パスを取得して渡すなら手間は実質ゼロで、内部アプリで開いて取得するより早いと感じる場面も多い。ワンダー佐藤自身は外部アプリ派だが、いずれ分からなくなる頃を見越してMuse内にもアプリを作る予定とのこと。</p>
+      <ul>
+        <li>内部アプリ：確実性が高い</li>
+        <li>外部アプリ：開くついでなら手間なし</li>
+        <li>併用して様子を見るのが現実解</li>
+      </ul>
+      <div class="bubble pasao"><span class="face">パス夫</span>道具は使い分けじゃ。一本に絞ることはないのう。</div>
+      <div class="tagline"><span class="tag">内部アプリ</span><span class="tag acc">外部アプリ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-lightbulb"></i></div>
+      <h3><span class="num">18</span>あなたはどう渡す？</h3>
+      <p>Finderで探せればそれで十分だが、階層が深くて探せないことも多い。動画は「ちょいネタ」ながら、大容量ファイルの扱いに困っている人には即効性のあるTips。あなたのMeta Museには、フォルダや重いファイルをどう渡しているだろうか？</p>
+      <ul>
+        <li>Finder派／アプリ派／プロンプト派</li>
+        <li>大容量ファイル扱いの即効Tips</li>
+        <li>自分の渡し方を見直すきっかけに</li>
+      </ul>
+      <div class="bubble"><span class="face">ミュー</span>君の渡し方も、コメントで教えてほしいのだ！</div>
+      <div class="tagline"><span class="tag">あなたの選択</span><span class="tag acc">実践Tips</span></div>
+    </div>
+  </div>
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <p>この記事は動画の内容を要点整理したインフォグラフィックです。</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=8ySE4_Huj5A" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i> 元動画を見る</a><br>
+    <small>AI共創イノベーション（ワンダー佐藤源彦） ／ 2026年12月26日公開 ／ 動画: <a href="https://www.youtube.com/watch?v=8ySE4_Huj5A" target="_blank" rel="noopener">Meta Museにフォルダや重いファイルを読み込ませる方法</a></small>
+  </div>
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll('.section-card');
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  cards.forEach(function (c) { io.observe(c); });
+})();
+</script>
+</body>
+</html>

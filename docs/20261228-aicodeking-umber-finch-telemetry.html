@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClaudeDesktopに隠された「Umber Finch」テレメトリー論争 136フィールド問題と開発者の解析 | AI Code King</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root {
+  /* === この動画独自テーマ: 菫紫 × 砂糖ミカン(既存の紺碧×若草ライム、瑪瑙×桜、カレー橙、ワイン×緑等は回避) === */
+  --violet: #553C7B;       /* 菫紫: メイン */
+  --mikan: #F0973E;        /* 砂糖ミカン: アクセント */
+  --pale: #F4F0F8;         /* 淡藤: 背景 */
+  --deep: #3A2857;
+  --card: #FFFFFF;
+  --ink: #2E2A3B;
+  --muted: #6E6680;
+  --tag-b: #E5DCF2;
+  --tag-c: #FBEEDA;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Zen Kaku Gothic New', sans-serif;
+  background: var(--pale);
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 16px;
+}
+.container { width: 100%; max-width: 2000px; margin: 0 auto; padding: 20px; }
+/* === ヘッダー === */
+.header {
+  text-align: center;
+  padding: 44px 20px 32px;
+  background: linear-gradient(150deg, rgba(85,60,123,0.16) 0%, rgba(240,151,62,0.14) 50%, rgba(85,60,123,0.16) 100%);
+  border-radius: 24px;
+  margin-bottom: 30px;
+  border-bottom: 5px solid var(--mikan);
+}
+.header-icon { font-size: 6rem; color: var(--violet); animation: fa-float 3s ease-in-out infinite; margin-bottom: 10px; display: inline-block; }
+.header h1 { font-family: 'Shippori Mincho', serif; font-size: 33px; color: var(--deep); margin-bottom: 8px; line-height: 1.45; }
+.header .subtitle { font-size: 17px; color: var(--violet); font-weight: bold; }
+.header .date { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.header .date i { color: var(--violet); margin-right: 6px; }
+@keyframes fa-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+/* === セクション見出し === */
+.section-title {
+  grid-column: 1 / -1;
+  font-family: 'Shippori Mincho', serif;
+  font-size: 24px;
+  color: var(--deep);
+  padding: 18px 10px 6px;
+  border-bottom: 3px dotted var(--mikan);
+  margin-top: 18px;
+}
+.section-title i { color: var(--mikan); margin-right: 10px; }
+/* === グリッド === */
+.section-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: stretch; }
+@media (max-width: 1400px) { .section-layout { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 780px) { .section-layout { grid-template-columns: 1fr; } }
+/* === カード === */
+.section-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 4px 6px 16px rgba(58,40,87,0.15);
+  position: relative; overflow: hidden;
+  border-top: 4px solid var(--violet);
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateY(30px) scale(0.96);
+  transition: opacity 0.7s ease, transform 0.7s ease, box-shadow 0.3s ease;
+}
+.section-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.section-card:hover { box-shadow: 6px 10px 22px rgba(58,40,87,0.25); }
+.section-card.wide { grid-column: span 2; }
+.card-icon { font-size: 2.4rem; color: var(--violet); margin-bottom: 8px; }
+.section-card h3 { font-family: 'Shippori Mincho', serif; font-size: 19px; color: var(--deep); margin-bottom: 10px; line-height: 1.5; }
+.section-card h3 .num {
+  background: var(--violet); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; font-size: 14px; margin-right: 8px; vertical-align: middle;
+}
+.section-card p { font-size: 14.5px; margin-bottom: 8px; }
+.section-card ul { margin: 4px 0 8px 1.2em; font-size: 14px; }
+.section-card li { margin-bottom: 5px; }
+.section-card a { color: var(--violet); font-weight: bold; }
+.win-badge {
+  display: inline-block; background: var(--tag-c); color: #9C5A1F;
+  border-radius: 10px; padding: 1px 10px; font-size: 12.5px; font-weight: bold; margin-left: 6px; vertical-align: middle;
+}
+.warn-badge {
+  display: inline-block; background: #F3DCE0; color: #8E2C46;
+  border-radius: 10px; padding: 1px 10px; font-size: 12.5px; font-weight: bold; margin-left: 6px; vertical-align: middle;
+}
+/* === Yomogi吹出し === */
+.bubble {
+  position: relative;
+  background: var(--tag-c);
+  border-left: 4px solid var(--mikan);
+  border-radius: 0 14px 14px 0;
+  padding: 10px 14px;
+  margin: 10px 0 4px;
+  font-family: 'Yomogi', cursive;
+  font-size: 14.5px;
+  color: #7A4A1D;
+}
+.bubble::before {
+  content: ""; position: absolute; top: -10px; left: 26px;
+  border: 6px solid transparent; border-bottom: 8px solid var(--mikan);
+}
+.bubble .face { margin-right: 4px; }
+/* === タグ === */
+.tagline { margin-top: auto; padding-top: 10px; }
+.tag {
+  display: inline-block; background: var(--tag-b); color: var(--deep);
+  border-radius: 8px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0;
+}
+.tag.acc { background: var(--tag-c); color: #7A4A1D; }
+/* === フッター === */
+.footer {
+  text-align: center; padding: 30px 20px; margin-top: 30px;
+  background: var(--deep); color: #E4DCF2; border-radius: 24px;
+}
+.footer a { color: #F6C287; font-weight: bold; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.footer .watch {
+  display: inline-block; background: var(--mikan); color: #2E1C08;
+  border-radius: 40px; padding: 12px 34px; font-size: 17px; margin: 14px 0 10px;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.35); transition: transform 0.2s;
+}
+.footer .watch:hover { transform: scale(1.05); }
+.footer small { color: #B4A8CE; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ================= ヘッダー ================= -->
+  <div class="header">
+    <span class="header-icon"><i class="fa-solid fa-compact-disk"></i></span>
+    <h1>Claudeデスクトップに隠された<br>「Umber Finch」テレメトリー論争</h1>
+    <div class="subtitle">AI Code King ／ 「スパイウェア」と騒がれた暗号化スキャナの正体・136フィールド問題・Anthropicの説明と開発者の検証をまるごと整理</div>
+    <div class="date"><i class="fa-regular fa-calendar"></i>2026年12月28日公開(まとめ: 2026年12月28日)</div>
+  </div>
+
+  <div class="section-layout">
+
+    <!-- ================= 発端 ================= -->
+    <div class="section-title"><i class="fa-solid fa-magnifying-glass"></i>発端｜クリスマスに見つかった隠しファイル</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-user-secret"></i></div>
+      <h3><span class="num">1</span>「安全第一」を掲げる会社に隠しスキャナ</h3>
+      <p>安全性を何よりも強調するAnthropicのClaudeデスクトップアプリの中に、暗号化された隠しスキャナ「Umber Finch(アンバーフィンチ)」が見つかった、とAI Code Kingが紹介する。サインイン後に起動し、ユーザーのPCの状態を調べて本社へレポートを送る仕組みで、アプリの説明欄にはその存在を示す一文も無かった。発見後にAnthropicは「テストだった」と説明し機能を停止したという。動画は「何をしたのか・何をしていないのか(誤報も多い)・なぜ炎上に値するのか」を検証していく構成だ。</p>
+      <div class="bubble"><span class="face">🔍</span>「『スパイウェア』という見出しは扇情的だけど、実際は隠しテレメトリーの話。その中身を丁寧に見るのがこの動画だよ。」</div>
+      <div class="tagline"><span class="tag">Umber Finch</span><span class="tag">Claude Desktop</span><span class="tag">テレメトリー論争</span><span class="tag acc">暗号化スキャナ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-user-lock"></i></div>
+      <h3><span class="num">2</span>BANされた開発者がアプリを解体</h3>
+      <p>発見者は中国語圏の開発者で、上位プラン(Ultra)を約5ヶ月支払い続けていた。12月16日、デバッグ中に入力欄がロックされアカウント削除。異議申立も通らず、翌日Proプランで再登録したら3日でまたBAN。多くの人は怒って去るところ、この人は怒ってアプリ全体を解体した。そしてクリスマスの当日、アプリがAnthropicサーバーへ鍵を要求し、その鍵で「社外の誰も読めないはずのファイル」を開く瞬間を捕まえた。投稿は約200万viewsに達した。</p>
+      <ul>
+        <li>12/16 Ultra契約(5ヶ月)の最中にアカウント消失、異議申立却下</li>
+        <li>再登録したProは3日でBAN→「なら解体しよう」という流れ</li>
+        <li>クリスマスに鍵交付とファイル復号の瞬間をキャプチャ</li>
+        <li>1人の怒った顧客の投稿が約200万viewsに拡散</li>
+      </ul>
+      <div class="bubble"><span class="face">🎁</span>「会社は1人の客を追い出して、その客から『最高にまずいクリスマスプレゼント』を返送されちゃった、という構図。」</div>
+      <div class="tagline"><span class="tag">アカウントBAN</span><span class="tag">逆リバースエンジニアリング</span><span class="tag acc">200万views</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-file-shield"></i></div>
+      <h3><span class="num">3</span>umberfinch.binは鍵がないとただのノイズ</h3>
+      <p>アプリ内部には「umberfinch.bin」というファイルがある。開いてみても暗号化されていてノイズにしか見えない。ファイルは手元にあっても、解読鍵はAnthropicのサーバー側から配られる設計で、自分で開いても何をするものかは分からない。動画では、この「ローカルのファイル+リモートの鍵」という分離こそが、外部からの検証を難しくしている核心だと指摘する。そして鍵が届くのは、サインインしてから約30秒後。対象アカウントと判定されるとサーバーは「鍵」と「知りたい項目のリスト」の2つを返す。</p>
+      <div class="bubble"><span class="face">🔐</span>「ファイルは手元、鍵は向こう。この分離があるだけで、外野は何も証明できなくなっちゃう。」</div>
+      <div class="tagline"><span class="tag">umberfinch.bin</span><span class="tag">クライアント側暗号</span><span class="tag acc">リモート鍵交付</span></div>
+    </div>
+
+    <!-- ================= 仕組み ================= -->
+    <div class="section-title"><i class="fa-solid fa-gears"></i>仕組み｜起動から送信までの流れ</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-paper-plane"></i></div>
+      <h3><span class="num">4</span>承認なしに実行されるバックグラウンド処理</h3>
+      <p>鍵がumberfinch.binを開くと小さなプログラムが現れ、バックグラウンドで動き始める。PCに多数の質問を投げ、回答は「Anthropicだけが開ける形」に封印されて送り返される。ポップアップも説明も同意の確認も無く、処理が失敗してもユーザーには何も通知されない。つまりユーザー側からは動作の成否すら知る手段が無い。動画は「CSSのバグを直したくてアプリを開いたのに、デートの相手より多くの質問をされた」と皮肉る。</p>
+      <ul>
+        <li>サインイン約30秒後にサーバーへ通信、対象なら鍵+項目リストを受領</li>
+        <li>復元されたプログラムがバックグラウンドでPCへ質問攻め</li>
+        <li>回答はAnthropic専用の封印を施して送信</li>
+        <li>ポップアップ・同意・失敗通知のいずれも無し</li>
+      </ul>
+      <div class="bubble"><span class="face">💬</span>「『誰もあなたのOKを取らない』のが一番引っかかるところ。黙って動いて、黙って終わる。」</div>
+      <div class="tagline"><span class="tag">バックグラウンド実行</span><span class="tag">ユーザー同意なし</span><span class="tag acc">サイレント通信</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-list-check"></i></div>
+      <h3><span class="num">5</span>153回の問い合わせと「136 fields」のレポート</h3>
+      <p>開発者がWindows環境でオフライン実行したところ、プログラムは153個のクエリを発行し、136フィールド分のレポートを生成した。これが「136 fields問題」として拡散した数字だ。内容はCPU・メモリ・GPU・ディスプレイといった普通のスペック情報に始まり、WindowsがPCに付与するマシンIDやセキュリティチップ(TPM)の公開鍵といった「消せない永続ID」も含まれる。クッキーと違って削除できない識別子であり、ここが多くの人が不快感を覚えたポイントという。さらに antivirus の有無、ディスク暗号化の有無、ユーザー名一覧、開いているネットワークポート、仮想マシン内かどうか、会社ネットワークに参加しているかも調べる。</p>
+      <ul>
+        <li>オフラインWindows実行で153クエリ・136フィールドのレポート</li>
+        <li>マシンID・TPM公開鍵=クッキーと違って消去できない識別子</li>
+        <li>AV有無・ディスク暗号化・ユーザー名・オープンポート・VM検知</li>
+        <li>「会社ネットワーク参加」の確認も含む</li>
+      </ul>
+      <div class="bubble"><span class="face">🫨</span>「スペック情報だけならともかく、『消せないID』を掴まれると話が変わる。 fingerprint と同じで、ずっと付いてまわるから。」</div>
+      <div class="tagline"><span class="tag">136 fields</span><span class="tag">153クエリ</span><span class="tag">マシンID</span><span class="tag">TPM公開鍵</span><span class="tag acc">デバイスフィンガープリント</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-keyboard"></i></div>
+      <h3><span class="num">6</span>キー入力とマウス操作の「回数」を数える</h3>
+      <p>一番の話題になった項目がこれ。サーバーが要求すると、プログラムは5秒間だけ、Claudeウィンドウ内でキーが押された回数とマウスが動いた回数を数える。公平のために言えば「どのキーを押したか」は記録せず、純粋なカウントだけ。開発者の推測では、本物の人間が席にいるか(ボットではないか)を確認するためのものという。ユーザーのコンピュータを使うエージェントを売るAI会社が、逆に「あなたがロボットではないか」を数えていた構図が皮肉られている。</p>
+      <div class="bubble"><span class="face">🖱️</span>「キーの中身は取らない、回数だけ。でも『AIにPCを任せる会社が人間性の証明を集めてた』って構図は笑えないでしょ。」</div>
+      <div class="tagline"><span class="tag">入力カウント</span><span class="tag">5秒間計測</span><span class="tag acc">ボット検知の推測</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-network-wired"></i></div>
+      <h3><span class="num">7</span>ポート7890=「Clash」と断定する雑な判定</h3>
+      <p>中国圏で人気のプロキシアプリ「Clash」は通常ポート7890で待機する。Umber Finchは、そのポートで何かが待機しているとレポートに「Clash」と記録できる。ところが開発者が全く別のアプリを7890番で動かしても「Clash」と出た。動画は「極秘で・サーバーが解錠し・軍用品っぽい暗号化」までしておいて、中身は『番号が合うからClashに違いない』という判定だと切り捨てる。ポート番号だけを根拠にした推定であり、プロキシ利用の推測としては誤検知だらけになるという指摘だ。</p>
+      <div class="bubble"><span class="face">🤨</span>「暗号化で厳重に守った中身が『7890だからClash』って…。看板に偽りありってレベルだよ。」</div>
+      <div class="tagline"><span class="tag">ポート7890</span><span class="tag">Clash検出</span><span class="tag acc">誤検知の実例</span></div>
+    </div>
+
+    <!-- ================= 中身の検証 ================= -->
+    <div class="section-title"><i class="fa-solid fa-scale-unbalanced"></i>検証｜拡散された数字のウソとホント</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-ruler-combined"></i></div>
+      <h3><span class="num">8</span>「136」は捕まった値ではない</h3>
+      <p>動画はここで注意を促す。皆が共有している「136」は、Anthropicがあなたから奪った項目数ではない。136は「プレースホルダ値を埋めてテスト実行したときに報告しうた最大項目数」だ。一方、実際に誰かがキャプチャできた1回の本物のセッションでは、サーバーは26個のチェックだけを要求した。この2つは別のリストで、社外の誰も両者がどう対応するのか知らない。「136奪われた」という見出しは数字の取り違えから来ている、というのが動画の整理だ。</p>
+      <ul>
+        <li>136=テスト実行時に報告可能だった潜在項目数(placeholder込み)</li>
+        <li>実セッションで要求されたのは26チェックのみ</li>
+        <li>2つのリストの対応関係は社外では誰も検証できない</li>
+      </ul>
+      <div class="bubble"><span class="face">📏</span>「『136個も盗まれた』じゃなくて『最大136個報告できる中身が26個だけ動いた』。数字の意味を間違えると議論がズレるよ。」</div>
+      <div class="tagline"><span class="tag">136の再解釈</span><span class="tag">実要求は26</span><span class="tag acc">数字の取り違え</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-box-archive"></i></div>
+      <h3><span class="num">9</span>中身の見えない8,291バイトの小包</h3>
+      <p>実際に送信されたパケットを部分的に読むことはできる。読み取り可能なフィールドは20個、ハードウェア鍵由来の証明が1つ、そして残りは1つの暗号化レポートだ。このレポートは常に完全に同じサイズへ詰め物(パディング)される。開発者が全く偽の回答を流し込んでも、出来上がる小包は8,291バイトで本物と同一だった。つまり外側からは「少しだけ入っている」のか「全部入っている」のか判別不能。動画は、秘密裏にやることの本当の問題はここだと指摘する。無害だったと証明できる当事者がAnthropicしかおらず、彼らはまだ何も示していない。</p>
+      <div class="bubble"><span class="face">📦</span>「偽物を詰めても8,291バイトぴったり。この詰め物が『外からの検証』を全部シャットアウトしてる。」</div>
+      <div class="tagline"><span class="tag">8,291バイト固定</span><span class="tag">固定長パディング</span><span class="tag">読めるのは20 field</span><span class="tag acc">外部検証不能</span></div>
+    </div>
+
+    <!-- ================= Anthropicの説明 ================= -->
+    <div class="section-title"><i class="fa-solid fa-comment-dots"></i>反応｜Anthropic側の説明と残る疑問</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-bullhorn"></i></div>
+      <h3><span class="num">10</span>公式の説明はXのリプ1本</h3>
+      <p>ブログ記事もヘルプページも見当たらない。あったのはClaude Codeに携わるAddie Osmani氏のXでのリプライだけ。内容は「一部のClaudeデスクトップアカウントを対象に、アカウントファームやアクセス再販業者を捕捉するためのテストだった」「チャットを読んではいない」「テストは現在オフにした」「不正防止に正式採用する場合は仕組みを公開する」だった。動画は最後の一文に針を刺す。『採用を決めたら説明する』ということは、ボツになった場合、テストされた人たちには永遠に説明が無いかもしれないということだ。「some(一部)」が何アカウントなのか、何を収集し、どれくらい保管し、削除されるのか、対象者に通知されたのか、どれも未回答という。</p>
+      <ul>
+        <li>説明はXのリプライのみ、公式ページは皆無</li>
+        <li>「アカウントファーム・再売人の捕捉が目的」「チャットは未読」「現在は停止」</li>
+        <li>対象アカウント数・収集期間・削除・通知はすべて未回答</li>
+        <li>「採用時に仕組みを公開」=ボツなら説明の機会すら消える</li>
+      </ul>
+      <div class="bubble"><span class="face">📢</span>「会社の公式回答が『誰か1人がリプ欄で片付ける』状態。それ自体が問題の深さを物語ってる。」</div>
+      <div class="tagline"><span class="tag">Addie Osmani</span><span class="tag">Xリプライ</span><span class="tag">アカウントファーム対策</span><span class="tag acc">説明の穴</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-person-walking-arrow-right"></i></div>
+      <h3><span class="num">11</span>説明役本人も直前に知っていた</h3>
+      <p>数時間後、Addie氏は再投稿した。「自分はこの変更の作成に関与していない」「知った瞬間に停止へ働きかけた」「今後はもっと高いハードルを求めた」。動画はこの姿勢には敬意を表しつつ、途方も無い事実を指摘する。全世界に向けてこの機能を説明していた人物が、自分もつい最近初めて知ったというのだ。つまり社内の正式な説明体制は機能しておらず、 cleanup は個人の善意で回っていたことになる。</p>
+      <div class="bubble"><span class="face">🫡</span>「切り分けて止めに動いたのは立派。でも『説明してた人も騙し食い』って、組織としてまずいでしょそれ。」</div>
+      <div class="tagline"><span class="tag">非関与の表明</span><span class="tag">停止への働きかけ</span><span class="tag acc">個人の善意で対応</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-shop-lock"></i></div>
+      <h3><span class="num">12</span>解決したい問題は本物、方法が破綻</h3>
+      <p>公平のために、と動画はAnthropicの事情も紹介する。6月、Anthropicは米上院に対し「Alibaba系とされる人々が約25,000個の偽アカウントを使い、Claudeから約2,900万件のやり取りを引き出した」と証言していた。再売業は実在するビジネスで、コストも実際にかかっている。不正対策のためのデバイス確認自体も業界では普通で、Stripeは決済ページで(マウス活動含む)行い、銀行もゲームのアンチチートも同様だ。違いはただ1つ。Stripeは見る項目と理由を書いた公開ページを持ち、ゲームはプレイ開始前からアンチチートの存在を告知している。動画のまとめは「鍵をかけるのは構わない。でも防ぐために客の居間にカメラを置くのは別問題」という比喩だ。</p>
+      <ul>
+        <li>Alibaba系が約25,000偽アカウントで約2,900万件やり取り(Anthropicの上院証言)</li>
+        <li>再売業者は実在、デバイス確認自体はStripe・銀行・ゲームも実施</li>
+        <li>決定的な差: Stripeは公開ページあり、ゲームは事前告知あり</li>
+        <li>「鍵はいい、でも居間のカメラはダメ」という評価</li>
+      </ul>
+      <div class="bubble"><span class="face">⚖️</span>「問題は本物。だからこそ『透明性ゼロでやる』選択が全部を台無しにしてるんだよ。」</div>
+      <div class="tagline"><span class="tag">25,000偽アカウント</span><span class="tag">アクセス再売</span><span class="tag">Stripeとの対比</span><span class="tag acc">透明性の欠如</span></div>
+    </div>
+
+    <!-- ================= 文脈 ================= -->
+    <div class="section-title"><i class="fa-solid fa-rotate-left"></i>文脈｜設定にないスイッチと繰り返されるパターン</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-toggle-off"></i></div>
+      <h3><span class="num">13</span>設定にスイッチが無く、policyにも単語が無い</h3>
+      <p>touchy(微妙)だと分かってやっていた痕跡は設計に残っている。設定にはこの機能のスイッチが存在せず、別の開発者によるコード監査では「アナリティクスをオフにしても止まらなかった」という。プライバシーポリシーにはデバイス情報の収集と不正対策利用は書かれているが、keyboard・mouse・hardware・antivirus・fingerprintのどの単語も無かった。一方で、ヘルスケア系プライバシールールでフラグされたアカウントや、他社クラウド経由のログインはスキップする設計があり、「誰に対して動かすべきでないか」は誰かが真剣に考えた。つまり配慮の設計はあっても、普通の課金ユーザー向けの告知は1行も無い。コード内には「この検査のwrite-upは不正回避ガイドになる」「このファイルを開いて回避するのはアカウント窃盗に等しい」という注意書きまであり、動画は「捕まる人のための手紙は書いたのに、あなたのための手紙は書かなかった」と切り返す。</p>
+      <ul>
+        <li>設定にスイッチなし、アナリティクスオフでも停止しない</li>
+        <li>ポリシーに keyboard / mouse / hardware / antivirus / fingerprint の語なし</li>
+        <li>ヘルスケア規制アカウントと他社クラウド経由はスキップ(配慮の痕跡)</li>
+        <li>コード内には「回避=窃盗」の手紙、ユーザー向け告知はゼロ</li>
+      </ul>
+      <div class="bubble"><span class="face">✉️</span>「見つけた人あての釘刺しは書いてたのに、肝心のユーザーあては1行も無し。優先順位が全部裏返ってる。」</div>
+      <div class="tagline"><span class="tag">オプトアウト不可</span><span class="tag">ポリシーの隙間</span><span class="tag">選択的スキップ</span><span class="tag acc">告知ゼロ</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-xmark"></i></div>
+      <h3><span class="num">14</span>やっていないこと(誤報の切り分け)</h3>
+      <p>動画は「やっていないことで燃やす」のは嫌だと明言し、デマ部分を整理する。まずカーネルドライバではなく、アプリと同じ通常権限で動くだけ。キーロガーでもない。解体した開発者たちはチャットを読む処理を発見しておらず(ただし一部コマンドはまだ解読未完)、ネットでは「在籍企業をAnthropicに知らせる」と言われるが、確認できたのは「会社ネットワークに参加しているか」のブール値だけで、企業名が送られた証拠は誰も示していない。12月のBANとの因果関係も、時期は怪しいものの証明はされていない。</p>
+      <ul>
+        <li>カーネルドライバではない(アプリと同権限)</li>
+        <li>キーロガーではない、チャット読み取りの痕跡なし(一部未解読)</li>
+        <li>「会社名の送信」は未証明、見えるのはネットワーク参加の真偽のみ</li>
+        <li>12月BAN波との因果も時期の疑いのみで未証明</li>
+      </ul>
+      <div class="bubble"><span class="face">🧹</span>「叩くなら本当の部分だけで十分重い。嘘まで混ぜると、向こうに言い訳をあげちゃうからね。」</div>
+      <div class="tagline"><span class="tag">誤報の切捨て</span><span class="tag">非カーネル</span><span class="tag">非キーロガー</span><span class="tag acc">因果は未証明</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-clipboard-list"></i></div>
+      <h3><span class="num">15</span>「スパイウェアか」の定義論と4回目の不祥事</h3>
+      <p>米国の標準機関はスパイウェアを「人の知らないうちに情報を集めるため、システムに秘密裏に入れられるソフトウェア」と定義する。アプリは自分で入れたのだから議論の余地はある、と動画は認める。ただし「定義がわずかにズレてる」ことが防衛の最前線になっている時点で、良い週とは言えないとも。そして決定的なのは「1回目なら判断ミスで済むが、これが4回目」だという指摘。4月にはMac版Claudeが未インストールのブラウザの接続ファイルまで静かに追加し、6月にはユーザーに見えない形の研究用セーフガードを搭載して炎上の末謝罪、12月にはBAN波で正当アカウントの混入を認め、今回で4連続。「内側が変わってもアプリからは見えない。怒られて初めて『ミス』になる」パターンだという。</p>
+      <ul>
+        <li>定義上は「議論の余地あり」、でもその防衛線自体が劣勢の証拠</li>
+        <li>4月: 未インストールブラウザの設定ファイル追加</li>
+        <li>6月: 見えないセーフガード→謝罪「間違ったトレードオフだった」</li>
+        <li>12月: BAN波で正当アカウント混入を認定、そして今回</li>
+      </ul>
+      <div class="bubble"><span class="face">🔁</span>「最初は事故、2度目は偶然、3度目は…4度目はもう『パターン』と呼ぶしかない。」</div>
+      <div class="tagline"><span class="tag">スパイウェア定義</span><span class="tag">4回目の炎上</span><span class="tag">不可視の変更</span><span class="tag acc">怒られるまで直さない</span></div>
+    </div>
+
+    <!-- ================= 対応とまとめ ================= -->
+    <div class="section-title"><i class="fa-solid fa-screwdriver-wrench"></i>対応｜今どうすればいいか</div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-code-compare"></i></div>
+      <h3><span class="num">16</span>削除は超速かった、でも制御権は向こう側</h3>
+      <p>動画作者はAnthropicの言葉だけは信用せず、公式ダウンロードサーバーのLinuxビルドを自分で引っ張って中身を確認した。12月24日ビルドにはファイルが残っており、サイズは開発者の報告と同一。ところが12月28日に出た2つの新しいビルドからはファイルが消え、アプリ内にも名前の痕跡が無かった。この対応の速さは評価に値する、としつつ、古いビルドを使い続けている人のPCにはファイルが残り続ける点、そしてオンオフは最初からAnthropic側だけで制御されており「どう停止したか」の技術的説明も無い点を指摘する。「信じることしか選択肢が無い」状態は変わっていないという。なお、最初のビルドから発覚までわずか約12日しかなかった。</p>
+      <ul>
+        <li>12/24 Linuxビルド: umberfinch.binあり(サイズ一致)</li>
+        <li>12/28の2ビルド: ファイルも名前も完全に消滅、対応は高速</li>
+        <li>古いビルドを使う人はPC内に残存の可能性</li>
+        <li>オンオフの制御は最初からユーザー側に存在せず、停止手段の説明も無し</li>
+      </ul>
+      <div class="bubble"><span class="face">🫥</span>「消すのは速かった、えらい。でも『消えた』ことを確認できるのは結局、会社の言葉だけなんだよね。」</div>
+      <div class="tagline"><span class="tag">ビルド検証</span><span class="tag">12/28ビルドで消滅</span><span class="tag acc">制御権の非対称</span></div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-icon"><i class="fa-solid fa-user-shield"></i></div>
+      <h3><span class="num">17</span>ユーザーが取れる現実的な5つの手</h3>
+      <p>パニックでPCを初期化する必要はない、というのが結論。(1) Claudeデスクトップのバージョンを確認して最新へ更新する(作者確認分では、ファイルを含む最後のLinuxビルドは末尾355.1で、次の.2系で消滅)。(2) そもそもブラウザ版のClaudeを使えば、WebサイトはWindowsのマシンIDもTPMも読めないため、この種の収集は原理的に届かない。(3) ターミナルのClaude Codeには、開発者が確認した限りこのファイルは無かった。(4) 「偽の回答を流して無害化する」類のプラグインには手を出さない。深い権限を要求され規約違反の恐れもあり、信用の問題を他人への信用で解決する本末転倒になる。(5) 企業でPCを管理する立場なら、自社の利用者がテスト対象だったかを文書でAnthropicに確認するべきだ。</p>
+      <ul>
+        <li>焦ってワイプ不要、まずデスクトップアプリを最新版へ</li>
+        <li>ブラウザ版ならOSの永続IDには物理的に届かない</li>
+        <li>Claude Code(ターミナル)には未発見</li>
+        <li>偽装プラグインに手を出すな=信用問題を他人の信用で解かない</li>
+        <li>管理者は書面でテスト対象の有無を照会</li>
+      </ul>
+      <div class="bubble"><span class="face">🛡️</span>「一番簡単な回避策はブラウザで使うこと。泥臭いようで、実は一番確実な壁なんだ。」</div>
+      <div class="tagline"><span class="tag">バージョン更新</span><span class="tag">ブラウザ版</span><span class="tag">怪しいプラグイン回避</span><span class="tag acc">5つの手</span></div>
+    </div>
+
+    <div class="section-card wide">
+      <div class="card-icon"><i class="fa-solid fa-flag-checkered"></i></div>
+      <h3><span class="num">18</span>まとめ: 直すのは「1ページと1つのスイッチ」で足りる</h3>
+      <p>作者の着地点はこうだ。再売業者との戦い自体は正当、デバイス確認も正当。隠しテストですら、直後にきちんと説明するなら我慢もできた。しかし暗号化し、スイッチを与えず、捕まったから返信で説明する、という積み重ねが悪い。そして修正は簡単だと強調する。読み取る項目・対象アカウント数・データの削除時期を書いたページを1枚出し、設定にスイッチを1つ足す。それだけで済む話で、Claudeならそのページは10秒で書ける、と。モデル自体は気に入っているからこそ苛立たしい、毎月課金する客のポケットまで漁らなくていい、というのが締めの言葉だ。</p>
+      <ul>
+        <li>不正対策は正当でも「暗号化+スイッチなし+事後リプライ説明」は失格</li>
+        <li>必要な修正: 何を読むか・対象数・削除時期を書いた1ページ</li>
+        <li>そして設定に1つのスイッチを追加するだけ</li>
+        <li>「鍵をかけたいのは分かる。でも客の居間にカメラは置かないで」</li>
+      </ul>
+      <p>▶ 元動画: <a href="https://www.youtube.com/watch?v=dTZuvkFCDME">Anthropic secretly added SPYWARE (Umber Finch) to Claude Code!!! (AI Code King)</a></p>
+      <div class="bubble"><span class="face">🏁</span>「問題は『やってはいけないこと』じゃなくて『言えば済んだこと』。だからこそ、1ページと1スイッチで信頼は買い戻せるはずだよ。」</div>
+      <div class="tagline"><span class="tag">Umber Finch</span><span class="tag">Claude Desktop</span><span class="tag">136 fields</span><span class="tag">テレメトリー論争</span><span class="tag">Addie Osmani</span><span class="tag">プライバシー</span><span class="tag acc">透明性のある修正</span></div>
+    </div>
+
+  </div>
+
+  <!-- ================= フッター ================= -->
+  <div class="footer">
+    <h2>AI Code King「Anthropic secretly added SPYWARE (Umber Finch) to Claude Code!!!」</h2>
+    <p>Umber Finchの仕組み・136 fields問題の正しい読み方・Anthropicの説明・ユーザーが取るべき対応のまとめ(扇情的な「SPYWARE」表記に対し、実態は隠しテレメトリー機能との見方を本文で補正しています)</p>
+    <a class="watch" href="https://www.youtube.com/watch?v=dTZuvkFCDME"><i class="fa-brands fa-youtube"></i> 元動画を視聴する</a><br>
+    <a href="https://www.youtube.com/watch?v=dTZuvkFCDME">https://www.youtube.com/watch?v=dTZuvkFCDME</a><br>
+    <small>チャンネル: AI Code King (@AICodeKing) ／ 公開: 2026-12-28 ／ 本まとめはファンメイドの要約インフォグラフィックです</small>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var cards = document.querySelectorAll('.section-card');
+  if (!('IntersectionObserver' in window)) {
+    cards.forEach(function(c) { c.classList.add('visible'); });
+    return;
+  }
+  var io = new IntersectionObserver(function(entries) {
+    entries.forEach(function(e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  cards.forEach(function(c) { io.observe(c); });
+});
+</script>
+</body>
+</html>
